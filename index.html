@@ -13,6 +13,7 @@
   <script src="https://api-qubira.onrender.com/api/public/flujo-proyecto.js?v=20261120" defer></script>
   <script src="https://api-qubira.onrender.com/api/public/casos-derivados.js?v=20261120" defer></script>
   <script src="https://api-qubira.onrender.com/api/public/sgi.js?v=20261120b" defer></script>
+  <link rel="stylesheet" href="./sidebar.css?v=1">
 </head>
 <body>
 
@@ -60,17 +61,17 @@
 </svg>
 
 <div class="app-shell">
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar__brand">
+  <aside class="sidebar" id="sidebar" data-qb-sidebar="DST">
+    <div class="sidebar__brand" data-qb-brand>
       <div class="logo-mark"><img src="https://raw.githubusercontent.com/qubira/IMAGENES/main/logo2.png" alt="Qubira"></div>
-      <div class="sidebar__brand-text">
-        Qubira DST
-        <small>Digital Security & Traffic</small>
+      <div data-qb-brand-text>
+        <div data-qb-title>QUBIRA</div>
+        <div data-qb-subtitle>DST &middot; Digital Security &amp; Traffic</div>
       </div>
       <button type="button" class="sidebar__toggle" id="sidebar-toggle" title="Contraer menú" aria-label="Contraer menú"><svg class="icon"><use href="#icon-chevron-left"></use></svg></button>
     </div>
 
-    <nav>
+    <nav data-qb-nav>
       <div class="nav-section-label">General</div>
       <button class="nav-item" data-view="dashboard"><svg class="icon"><use href="#icon-activity"></use></svg> Dashboard</button>
       <button class="nav-item" data-view="calendario"><svg class="icon"><use href="#icon-calendar"></use></svg> Calendario</button>
@@ -100,7 +101,7 @@
       <button class="nav-item" data-view="almacenamiento"><svg class="icon"><use href="#icon-database"></use></svg> Almacenamiento</button>
     </nav>
 
-    <div class="sidebar__footer">
+    <div class="sidebar__footer" data-pie-modulo>
       <div class="sidebar__footer-user">
         <div class="avatar" id="session-avatar">AD</div>
         <div class="sidebar__footer-text">
@@ -108,11 +109,11 @@
           <div class="user-role" id="session-role">DST · Qubira</div>
         </div>
       </div>
-      <button id="switch-module-btn" class="sidebar__logout-btn sidebar__switch-btn" title="Cambiar de módulo">
+      <button id="switch-module-btn" data-pie-cambiar class="sidebar__logout-btn sidebar__switch-btn" title="Cambiar de módulo">
         <svg class="icon" style="width:15px;height:15px"><use href="#icon-grid"></use></svg>
         <span class="sb-txt">Módulos</span>
       </button>
-      <button id="logout-btn" class="sidebar__logout-btn" title="Cerrar sesión">
+      <button id="logout-btn" data-pie-salir class="sidebar__logout-btn" title="Cerrar sesión">
         <svg class="icon" style="width:15px;height:15px"><use href="#icon-log-out"></use></svg>
         <span class="sb-txt">Cerrar sesión</span>
       </button>
@@ -163,5 +164,7 @@
 <!-- Estado del servidor QUBIRA (tiempo encendido y horas de Render) -->
 <script src="https://api-qubira.onrender.com/api/public/estado.js" defer></script>
 <script src="https://api-qubira.onrender.com/api/public/notificaciones.js?v=20261121" data-token="dst_token" defer></script>
+
+<script src="./pie-modulo.js?v=1" data-token="dst_token" defer></script>
 </body>
 </html>
