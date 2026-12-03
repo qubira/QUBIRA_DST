@@ -13,6 +13,7 @@ import { renderSesiones } from './sesiones.js';
 import { renderBloqueos2fa } from './bloqueos2fa.js';
 import { renderGeolocalizacion } from './geolocalizacion.js';
 import { renderIp } from './ip.js';
+import { renderRedEmpresa } from './red-empresa.js';
 import { renderAuditoria } from './auditoria.js';
 import { renderAlertasPerimetrales } from './alertas-perimetrales.js';
 import { renderCuentasSin2fa } from './cuentas-sin-2fa.js';
@@ -35,6 +36,7 @@ const VIEWS = {
   geolocalizacion: { render: renderGeolocalizacion, title: 'Geolocalización', subtitle: 'Monitoreo geoespacial en tiempo real y mapa de calor de inicios de sesión' },
   'alertas-perimetrales': { render: renderAlertasPerimetrales, title: 'Alertas Perimetrales', subtitle: 'Reporte forense de inicios de sesión fuera del rango perimetral corporativo (Sospechoso Alto)' },
   ip: { render: renderIp, title: 'IP', subtitle: 'Observación, bloqueo y autorización de direcciones IP' },
+  'red-empresa': { render: renderRedEmpresa, title: 'Red de empresa', subtitle: 'Acceso sin 2FA desde la red corporativa (VPN): IP fija, clave y equipos registrados' },
   almacenamiento: { render: renderAlmacenamiento, title: 'Almacenamiento', subtitle: 'Control en tiempo real de la base de datos (Neon) y los archivos (Cloudinary)' },
   auditoria: { render: renderAuditoria, title: 'Auditoría', subtitle: 'Registro de movimientos de todo el ecosistema Qubira' },
 };
@@ -265,8 +267,10 @@ async function checkSin2faBadge() {
   function tick() {
     if (!localStorage.getItem('dst_token')) return;
     const elapsed = Date.now() - lastActivity;
-    if (elapsed >= LOGOUT_AFTER_MS) { hideWarning(); onLogout(); return; }
-    if (elapsed >= WARN_AFTER_MS) showWarning();
+    // Red de empresa: /api/public/sesion-red.js publica la política (2 h o sin límite)
+    const limRed = window.QubiraSesion && window.QubiraSesion.inactividadMs;
+    if (elapsed >= (limRed || LOGOUT_AFTER_MS)) { hideWarning(); onLogout(); return; }
+    if (elapsed >= (limRed ? limRed - 30000 : WARN_AFTER_MS)) showWarning();
 
     const now = Date.now();
     if (now - lastHeartbeatAt >= HEARTBEAT_MS) { lastHeartbeatAt = now; heartbeat(); }

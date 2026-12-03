@@ -95,6 +95,7 @@
       <button class="nav-item" data-view="geolocalizacion"><svg class="icon"><use href="#icon-map-pin"></use></svg> Geolocalización</button>
       <button class="nav-item" data-view="alertas-perimetrales" id="nav-btn-perimeter-alerts"><svg class="icon"><use href="#icon-alert-triangle"></use></svg> Alertas Perimetrales <span class="badge red nav-alert-counter" id="nav-alert-counter" style="display:none;margin-left:auto;font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;">0</span></button>
       <button class="nav-item" data-view="ip"><svg class="icon"><use href="#icon-globe"></use></svg> IP</button>
+      <button class="nav-item" data-view="red-empresa"><svg class="icon"><use href="#icon-lock"></use></svg> Red de empresa</button>
       <button class="nav-item" data-view="auditoria"><svg class="icon"><use href="#icon-eye"></use></svg> Auditoría</button>
 
       <div class="nav-section-label">Infraestructura</div>
@@ -148,6 +149,7 @@
       <section class="view" id="view-geolocalizacion"></section>
       <section class="view" id="view-alertas-perimetrales"></section>
       <section class="view" id="view-ip"></section>
+      <section class="view" id="view-red-empresa"></section>
       <section class="view" id="view-auditoria"></section>
       <section class="view" id="view-almacenamiento"></section>
     </main>
@@ -164,6 +166,7 @@
 <!-- Estado del servidor QUBIRA (tiempo encendido y horas de Render) -->
 <script src="https://api-qubira.onrender.com/api/public/estado.js" defer></script>
 <script src="https://api-qubira.onrender.com/api/public/notificaciones.js?v=20261121" data-token="dst_token" defer></script>
+<script src="https://api-qubira.onrender.com/api/public/sesion-red.js" data-token="dst_token" defer></script>
 
 <script src="./pie-modulo.js?v=1" data-token="dst_token" defer></script>
 </body>

@@ -75,6 +75,14 @@ export const Store = {
   getIps: (params) => qdFetch('/api/security/ips' + qs(params)),
   updateIp: (ip, payload) => qdFetch(`/api/security/ips/${encodeURIComponent(ip)}`, { method: 'PUT', body: JSON.stringify(payload) }),
 
+  // Red de empresa (acceso sin 2FA desde la red corporativa / VPN)
+  getRedes: () => qdFetch('/api/security/redes'),
+  createRed: (payload) => qdFetch('/api/security/redes', { method: 'POST', body: JSON.stringify(payload) }),
+  updateRed: (id, payload) => qdFetch(`/api/security/redes/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteRed: (id) => qdFetch(`/api/security/redes/${id}`, { method: 'DELETE' }),
+  getRedEquipos: (id) => qdFetch(`/api/security/redes/${id}/equipos`),
+  revokeRedEquipo: (id, motivo) => qdFetch(`/api/security/redes/equipos/${id}/revocar`, { method: 'POST', body: JSON.stringify({ motivo }) }),
+
   // Auditoría (comparte /api/audit/logs con los 4 paneles)
   getAuditLogs: (params) => qdFetch('/api/audit/logs' + qs(params)),
 
