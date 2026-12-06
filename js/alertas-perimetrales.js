@@ -1,6 +1,7 @@
 import { Store } from './storage.js';
 import { icon, escapeHtml, formatDateTime } from './utils.js';
 import { confirmDialog, openModal, closeModal, toast } from './ui.js';
+import { abrirActividadDia } from './actividad-dia.js?v=1';
 import { isPointInPolygon, distanceToPolygon, calculatePolygonAreaKm2, calculateCentroid } from './geo-utils.js';
 
 let _locations = [];
@@ -413,6 +414,9 @@ function renderTableRows(allAlerts) {
 
                 <td style="padding:12px 14px;vertical-align:middle;text-align:right;">
                   <div style="display:inline-flex;gap:6px;align-items:center;">
+                    <button class="btn btn-sm btn-secondary" onclick="window.verActividadDia(${item.usuario_id}, '${escapeHtml(String(item.created_at || ''))}', '${escapeHtml(((item.nombre || '') + ' ' + (item.apellidos || '')).trim() || item.username || '').replace(/'/g, '&#39;')}')" title="Ver todo lo que hizo ese día: sesiones, módulos, acciones y documentos">
+                      🕵️ Actividad del día
+                    </button>
                     <button class="btn btn-sm btn-primary" onclick="window.viewIncidentOnMap(${lat}, ${lng}, '${item.id}', ${item.usuario_id})" title="Abrir y centrar en el mapa">
                       📍 Ver en Mapa
                     </button>
@@ -495,6 +499,7 @@ function setupEvents() {
   });
 
   // Globales para acciones de fila
+  window.verActividadDia = (userId, creadoEn, nombre) => abrirActividadDia(userId, creadoEn, nombre);
   window.viewIncidentOnMap = (lat, lng, locId, userId) => {
     // Guardar coordenadas de salto para el mapa
     sessionStorage.setItem('qubira_dst_jump_target', JSON.stringify({ lat, lng, locId, userId }));

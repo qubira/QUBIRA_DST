@@ -89,6 +89,8 @@ export const Store = {
   // Geolocalización y mapa de calor
   getLocations: () => qdFetch('/api/security/locations'),
   getUserLocationHistory: (userId) => qdFetch(`/api/security/locations/history/${userId}`),
+  // Actividad de un usuario en un día (sesiones, módulos, acciones, documentos)
+  getActividadDia: (usuarioId, fecha) => qdFetch(`/api/security/actividad-dia?usuario_id=${encodeURIComponent(usuarioId)}&fecha=${encodeURIComponent(fecha)}`),
 
   // Geocercas y Perímetro de Seguridad
   getGeofence: async () => {
