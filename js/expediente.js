@@ -44,11 +44,15 @@ const CSS = `
 .qex-tabs .n.mal{background:#dc2626;color:#fff}
 .qex-panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px}
 .qex-dos{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.qex-dos>*,.qex-col{min-width:0}
+.qex-col{display:grid;gap:16px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.qex-panel{min-width:0}
 @media (max-width:1000px){.qex-dos{grid-template-columns:1fr}}
 .qex-panel h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
-.qex-cal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,14px);gap:3px;overflow-x:auto;padding-bottom:4px}
-.qex-cal i{width:14px;height:14px;border-radius:3px;background:#f1f5f9;display:block}
-.qex-cal button{width:14px;height:14px;border-radius:3px;border:0;padding:0;cursor:pointer}
+.qex-cal{--c:14px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,var(--c));grid-auto-columns:var(--c);gap:3px;overflow-x:auto;padding-bottom:6px;max-width:100%}
+.qex-cal.largo{--c:11px;gap:2px}
+.qex-cal i{width:var(--c);height:var(--c);border-radius:3px;background:#f1f5f9;display:block}
+.qex-cal button{width:var(--c);height:var(--c);border-radius:3px;border:0;padding:0;cursor:pointer}
 .qex-cal button:focus-visible{outline:2px solid #4338ca;outline-offset:1px}
 .qex-leyenda{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--text-muted);margin-top:6px}
 .qex-leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
@@ -197,7 +201,7 @@ function panel(tab) {
       <div class="qex-panel"><h3>Intentos de inicio de sesión</h3><div class="qex-scroll"><table class="qex-tabla"><thead><tr><th>Fecha</th><th>Resultado</th><th>IP</th><th>Navegador</th></tr></thead><tbody>
         ${(d.intentos || []).map(i => `<tr><td>${esc(formatDateTime(i.created_at))}</td><td>${i.success ? '<span class="qex-chip ok">Correcto</span>' : '<span class="qex-chip mal">Fallido</span>'}</td><td class="qex-mono">${esc(i.ip || '—')}</td><td class="qex-mut">${esc((i.user_agent || '').split(' ')[0])}</td></tr>`).join('') || '<tr><td colspan="4" class="qex-mut">Sin registros.</td></tr>'}
       </tbody></table></div></div>
-      <div style="display:grid;gap:16px;align-content:start">
+      <div class="qex-col">
         <div class="qex-panel"><h3>IPs usadas</h3><div class="qex-scroll" style="max-height:220px"><table class="qex-tabla"><thead><tr><th>IP</th><th>Veces</th><th>Última vez</th></tr></thead><tbody>
           ${(d.ips || []).map(i => `<tr><td class="qex-mono">${esc(i.ip)}${i.categoria && i.categoria !== 'observacion' ? ` <span class="qex-chip ${i.categoria === 'bloqueada' || i.categoria === 'sospechosa' ? 'mal' : 'ok'}">${esc(i.categoria)}</span>` : ''}</td><td>${i.veces}</td><td class="qex-mut">${esc(formatDateTime(i.ultima))}</td></tr>`).join('') || '<tr><td colspan="3" class="qex-mut">Sin registros.</td></tr>'}
         </tbody></table></div></div>
@@ -237,9 +241,9 @@ function panel(tab) {
   }
   const maxMod = Math.max(1, ...(d.modulos || []).map(m => m.total));
   return `<div class="qex-dos">
-    <div style="display:grid;gap:16px;align-content:start">
+    <div class="qex-col">
       <div class="qex-panel"><h3>Actividad por día · pulsa un día para ver el detalle</h3>
-        <div class="qex-cal">${celdas.join('')}</div>
+        <div class="qex-cal ${d.dias > 120 ? 'largo' : ''}">${celdas.join('')}</div>
         <div class="qex-leyenda">Menos <i style="background:#e0e7ff"></i><i style="background:#a5b4fc"></i><i style="background:#6366f1"></i><i style="background:#4338ca"></i> Más · <i style="background:#dc2626"></i> Alerta sin revisar</div>
       </div>
       <div class="qex-panel"><h3>Días con actividad</h3><div class="qex-scroll" style="max-height:360px"><table class="qex-tabla"><thead><tr><th>Día</th><th>Horario</th><th>Acciones</th><th>Cambios</th><th>Riesgo</th><th></th></tr></thead><tbody>
@@ -256,6 +260,8 @@ function panel(tab) {
 
 function enlazarPanel() {
   const p = document.getElementById('qex-panel');
+  const cal = p.querySelector('.qex-cal');
+  if (cal) cal.scrollLeft = cal.scrollWidth; // lo más reciente a la vista
   const u = _datos.usuario;
   p.querySelectorAll('[data-dia]').forEach(b => b.addEventListener('click', () => {
     const a = (_datos.alertas || []).find(x => diaLima(x.created_at) === b.dataset.dia);
