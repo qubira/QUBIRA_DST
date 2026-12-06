@@ -93,7 +93,7 @@ function pintar(cuerpo, d, usuarioId, opciones = {}) {
     <div class="qad-cab">
       <div class="qad-quien"><span class="qad-av">${esc(ini)}</span><div><b>${esc(u.nombre_completo || u.username)}</b>
         <small>@${esc(u.username)} · ${esc(u.cargo || 'Sin cargo')} · ${esc(u.area || 'Sin área')}${u.estado && u.estado !== 'activo' ? ` · <b style="color:#b91c1c">${esc(u.estado)}</b>` : ''}</small></div></div>
-      <div class="qad-dia"><label class="qad-mut" for="qad-fecha">Día</label><input type="date" id="qad-fecha" value="${esc(d.fecha)}" max="${esc(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' }))}"></div>
+      <div class="qad-dia"><button type="button" class="btn btn-sm btn-secondary" id="qad-expediente" title="Historial general del colaborador">📂 Expediente completo</button><label class="qad-mut" for="qad-fecha">Día</label><input type="date" id="qad-fecha" value="${esc(d.fecha)}" max="${esc(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' }))}"></div>
     </div>
     <p class="qad-mut" style="margin:-6px 0 0">${esc(fechaLarga(d.fecha).replace(/^./, c => c.toUpperCase()))} · de ${hora(r.primera)} a ${hora(r.ultima)}</p>
     ${opciones.alerta ? (opciones.alerta.reconocida
@@ -167,6 +167,10 @@ function pintar(cuerpo, d, usuarioId, opciones = {}) {
   };
   ['#qad-mod', '#qad-cambios', '#qad-agrupar'].forEach(s => cuerpo.querySelector(s).addEventListener('change', pintarFilas));
   cuerpo.querySelector('#qad-q').addEventListener('input', pintarFilas);
+  cuerpo.querySelector('#qad-expediente')?.addEventListener('click', () => {
+    document.querySelector('#modal-overlay [data-close]')?.click();
+    if (window.abrirExpediente) window.abrirExpediente(usuarioId);
+  });
   cuerpo.querySelector('#qad-reconocer')?.addEventListener('click', () => opciones.onReconocer && opciones.onReconocer());
   cuerpo.querySelector('#qad-fecha').addEventListener('change', async ev => {
     const f = ev.target.value; if (!f) return;

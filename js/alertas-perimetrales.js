@@ -1,7 +1,7 @@
 import { Store } from './storage.js';
 import { icon, escapeHtml, formatDateTime } from './utils.js';
 import { confirmDialog, openModal, closeModal, toast } from './ui.js';
-import { abrirActividadDia } from './actividad-dia.js?v=2';
+import { abrirActividadDia } from './actividad-dia.js?v=3';
 import { isPointInPolygon, distanceToPolygon, calculatePolygonAreaKm2, calculateCentroid } from './geo-utils.js';
 
 let _locations = [];
@@ -395,6 +395,7 @@ function tarjetaAlerta(item) {
     </div>
     <div class="qal-acciones">
       <button class="btn btn-sm btn-secondary" onclick="window.verActividadDia(${item.usuario_id}, '${escapeHtml(String(item.created_at || ''))}', '${nombreAttr}', '${escapeHtml(String(item.id))}')" title="Todo lo que hizo ese día">🕵️ Actividad</button>
+      <button class="btn btn-sm btn-secondary" onclick="window.abrirExpediente && window.abrirExpediente(${Number(item.usuario_id)}, 'alertas')" title="Historial general: todas sus alertas, accesos y actividad">📂 Expediente</button>
       <button class="btn btn-sm btn-secondary" onclick="window.viewIncidentOnMap(${lat}, ${lng}, '${item.id}', ${item.usuario_id})" title="Centrar en el mapa">📍 Mapa</button>
       ${rec
         ? `<button class="btn btn-sm btn-secondary" onclick="window.reabrirAlerta('${escapeHtml(String(item.id))}')" title="Volver a tratarla como alerta activa">↩ Reabrir</button>`

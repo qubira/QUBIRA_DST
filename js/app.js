@@ -15,7 +15,8 @@ import { renderGeolocalizacion } from './geolocalizacion.js?v=20261205a';
 import { renderIp } from './ip.js';
 import { renderRedEmpresa } from './red-empresa.js';
 import { renderAuditoria } from './auditoria.js';
-import { renderAlertasPerimetrales } from './alertas-perimetrales.js?v=20261205c';
+import { renderAlertasPerimetrales } from './alertas-perimetrales.js?v=20261205d';
+import { renderExpediente } from './expediente.js?v=1';
 import { renderCuentasSin2fa } from './cuentas-sin-2fa.js?v=20261205a';
 import { renderAlmacenamiento } from './almacenamiento.js';
 
@@ -38,6 +39,7 @@ const VIEWS = {
   ip: { render: renderIp, title: 'IP', subtitle: 'Observación, bloqueo y autorización de direcciones IP' },
   'red-empresa': { render: renderRedEmpresa, title: 'Red de empresa', subtitle: 'Acceso sin 2FA desde la red corporativa (VPN): IP fija, clave y equipos registrados' },
   almacenamiento: { render: renderAlmacenamiento, title: 'Almacenamiento', subtitle: 'Control en tiempo real de la base de datos (Neon) y los archivos (Cloudinary)' },
+  expediente: { render: renderExpediente, title: 'Expediente de usuario', subtitle: 'Historial general de cada colaborador: alertas, accesos, actividad por día, módulos, IPs, seguridad y documentos' },
   auditoria: { render: renderAuditoria, title: 'Auditoría', subtitle: 'Registro de movimientos de todo el ecosistema Qubira' },
 };
 

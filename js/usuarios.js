@@ -87,6 +87,7 @@ function rowHtml(u) {
     <td>${u.totp_enabled ? '<span class="badge badge-green">Activo</span>' : '<span class="badge badge-red">Inactivo</span>'}</td>
     <td class="cell-sub">${u.ultimo_login ? formatDateTime(u.ultimo_login) : '—'}${u.ultima_ip ? ' · ' + escapeHtml(u.ultima_ip) : ''}</td>
     <td style="white-space:nowrap">
+      <button class="btn btn-secondary btn-sm" onclick="window.abrirExpediente && window.abrirExpediente(${Number(u.id)})" title="Historial general del colaborador">${icon('user-check')} Expediente</button>
       <button class="btn btn-secondary btn-sm" data-permisos="${u.id}">${icon('key')} Permisos</button>
       ${u.suspendida_en
         ? `<button class="btn btn-secondary btn-sm" data-unsuspend="${u.id}">${icon('unlock')} Reactivar</button>`
