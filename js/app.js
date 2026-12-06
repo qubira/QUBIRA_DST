@@ -15,8 +15,8 @@ import { renderGeolocalizacion } from './geolocalizacion.js';
 import { renderIp } from './ip.js';
 import { renderRedEmpresa } from './red-empresa.js';
 import { renderAuditoria } from './auditoria.js';
-import { renderAlertasPerimetrales } from './alertas-perimetrales.js';
-import { renderCuentasSin2fa } from './cuentas-sin-2fa.js';
+import { renderAlertasPerimetrales } from './alertas-perimetrales.js?v=20261205a';
+import { renderCuentasSin2fa } from './cuentas-sin-2fa.js?v=20261205a';
 import { renderAlmacenamiento } from './almacenamiento.js';
 
 const VIEWS = {

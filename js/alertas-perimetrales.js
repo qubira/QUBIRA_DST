@@ -479,7 +479,9 @@ function setupEvents() {
   });
 
   document.getElementById('btn-print-report')?.addEventListener('click', () => {
-    window.print();
+    // Imprimir pide 2FA y sale con marca de agua (doc-seguro.js)
+    if (!window.QubiraDoc) { alert('No se pudo cargar la verificación en dos pasos. Recarga la página.'); return; }
+    window.QubiraDoc.imprimir({ titulo: 'Reporte de alertas perimetrales' });
   });
 
   document.getElementById('btn-simulate-alert')?.addEventListener('click', () => {
@@ -622,7 +624,12 @@ export function simulateOutOfRangeLogin() {
   loadData();
 }
 
+// Descargar pide 2FA y queda en la auditoría (doc-seguro.js, ISO 27001)
 function exportAlertsCsv(alerts) {
+  if (!window.QubiraDoc) { alert('No se pudo cargar la verificación en dos pasos. Recarga la página.'); return; }
+  window.QubiraDoc.exigir('descargar', { titulo: 'Reporte de alertas perimetrales' }).then(ok => { if (ok) exportAlertsCsvVerificado(alerts); });
+}
+function exportAlertsCsvVerificado(alerts) {
   if (!alerts || alerts.length === 0) {
     toast('No hay alertas fuera de perímetro para exportar', 'warning');
     return;

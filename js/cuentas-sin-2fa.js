@@ -620,7 +620,12 @@ Equipo DST · Seguridad Digital Qubira`;
   document.getElementById('modal-comunicado-close')?.addEventListener('click', closeModal);
 }
 
+// Descargar pide 2FA y queda en la auditoría (doc-seguro.js, ISO 27001)
 function exportCsv() {
+  if (!window.QubiraDoc) { alert('No se pudo cargar la verificación en dos pasos. Recarga la página.'); return; }
+  window.QubiraDoc.exigir('descargar', { titulo: 'Reporte de cuentas sin 2FA' }).then(ok => { if (ok) exportCsvVerificado(); });
+}
+function exportCsvVerificado() {
   const rows = getFilteredRows();
   if (!rows.length) {
     toast('No hay registros para exportar');
