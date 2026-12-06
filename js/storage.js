@@ -89,6 +89,9 @@ export const Store = {
   // Geolocalización y mapa de calor
   getLocations: () => qdFetch('/api/security/locations'),
   getUserLocationHistory: (userId) => qdFetch(`/api/security/locations/history/${userId}`),
+  // Alertas perimetrales reconocidas (pasan al historial) / reabrir
+  reconocerAlerta: (id, payload) => qdFetch(`/api/security/alertas/${encodeURIComponent(id)}/reconocer`, { method: 'POST', body: JSON.stringify(payload) }),
+  reabrirAlerta: (id) => qdFetch(`/api/security/alertas/${encodeURIComponent(id)}/reconocer`, { method: 'DELETE' }),
   // Actividad de un usuario en un día (sesiones, módulos, acciones, documentos)
   getActividadDia: (usuarioId, fecha) => qdFetch(`/api/security/actividad-dia?usuario_id=${encodeURIComponent(usuarioId)}&fecha=${encodeURIComponent(fecha)}`),
 

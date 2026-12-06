@@ -56,10 +56,15 @@ const CSS = `
 .qad-tl td{padding:6px 8px;border-top:1px solid #f1f5f9;vertical-align:top}
 .qad-tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#f1f5f9}
 .qad-cod{font-family:ui-monospace,monospace;font-size:11px;background:#f1f5f9;border-radius:4px;padding:0 4px}
+.qad-alerta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-radius:10px;padding:10px 12px;border:1px solid #fecaca;background:#fef2f2;color:#7f1d1d}
+.qad-alerta.rec{border-color:#bbf7d0;background:#f0fdf4;color:#14532d}
+.qad-alerta span{flex:1;min-width:240px}
+.qad-ok{background:#16a34a;color:#fff;border:1px solid #16a34a}.qad-ok:hover{background:#15803d}
+.qad-antes summary{cursor:pointer;color:#92400e}
 .modal--xl{max-width:1180px;width:96vw}
 `;
 
-export async function abrirActividadDia(usuarioId, fechaIso, nombre) {
+export async function abrirActividadDia(usuarioId, fechaIso, nombre, opciones = {}) {
   if (!document.getElementById('qad-css')) {
     const st = document.createElement('style'); st.id = 'qad-css'; st.textContent = CSS; document.head.appendChild(st);
   }
@@ -69,10 +74,10 @@ export async function abrirActividadDia(usuarioId, fechaIso, nombre) {
   let datos;
   try { datos = await cargar(usuarioId, fecha); }
   catch (e) { cuerpo.innerHTML = `<p style="color:var(--danger)">No se pudo cargar la actividad: ${esc(e.message)}</p>`; return; }
-  pintar(cuerpo, datos, usuarioId);
+  pintar(cuerpo, datos, usuarioId, opciones);
 }
 
-function pintar(cuerpo, d, usuarioId) {
+function pintar(cuerpo, d, usuarioId, opciones = {}) {
   const u = d.usuario || {}, r = d.resumen || {}, ah = d.ahora || {};
   const ini = (u.nombre_completo || u.username || '?').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
   const maxMod = Math.max(1, ...(d.modulos || []).map(m => m.total));
@@ -91,7 +96,13 @@ function pintar(cuerpo, d, usuarioId) {
       <div class="qad-dia"><label class="qad-mut" for="qad-fecha">Día</label><input type="date" id="qad-fecha" value="${esc(d.fecha)}" max="${esc(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' }))}"></div>
     </div>
     <p class="qad-mut" style="margin:-6px 0 0">${esc(fechaLarga(d.fecha).replace(/^./, c => c.toUpperCase()))} · de ${hora(r.primera)} a ${hora(r.ultima)}</p>
+    ${opciones.alerta ? (opciones.alerta.reconocida
+      ? `<div class="qad-alerta rec"><span>✓ <b>Movimiento reconocido</b> (fue alerta grave, +${Number(opciones.alerta.distancia || 0).toFixed(1)} km): ${esc(opciones.alerta.reconocida.clasificacion)} — ${esc(opciones.alerta.reconocida.motivo)}</span></div>`
+      : `<div class="qad-alerta"><span>🚨 <b>Alerta sin revisar:</b> inicio de sesión a +${Number(opciones.alerta.distancia || 0).toFixed(1)} km del perímetro. Si con esta actividad confirmas que fue un movimiento legítimo, reconócelo: pasa al historial y deja de contar como alerta.</span><button type="button" class="btn btn-sm qad-ok" id="qad-reconocer">✓ Reconocer movimiento</button></div>`) : ''}
     <div class="qad-ahora ${ah.en_linea ? '' : 'off'}" role="status">${ahoraTxt}</div>
+    ${(d.historial_alertas || []).length ? `<details class="qad-caja qad-antes"><summary><b>Antecedentes:</b> ${d.historial_alertas.length} alerta(s) grave(s) reconocida(s) anteriormente</summary><ul class="qad-lista" style="margin-top:8px">
+      ${d.historial_alertas.map(h => `<li><span><b>${esc(new Date(h.created_at).toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short' }))}</b> · ${esc(h.clasificacion)}</span><span class="qad-mut">${esc(h.motivo)}${h.address ? ' · 📍 ' + esc(h.address) : ''} — reconocido por ${esc(h.reconocido_por || 'DST')}</span></li>`).join('')}
+    </ul></details>` : ''}
     <div class="qad-kpis">
       <div class="qad-kpi"><b>${(d.sesiones || []).length || (d.ubicaciones || []).length}</b><span>Inicios de sesión</span></div>
       <div class="qad-kpi"><b>${r.total || 0}</b><span>Acciones registradas</span></div>
@@ -156,10 +167,11 @@ function pintar(cuerpo, d, usuarioId) {
   };
   ['#qad-mod', '#qad-cambios', '#qad-agrupar'].forEach(s => cuerpo.querySelector(s).addEventListener('change', pintarFilas));
   cuerpo.querySelector('#qad-q').addEventListener('input', pintarFilas);
+  cuerpo.querySelector('#qad-reconocer')?.addEventListener('click', () => opciones.onReconocer && opciones.onReconocer());
   cuerpo.querySelector('#qad-fecha').addEventListener('change', async ev => {
     const f = ev.target.value; if (!f) return;
     cuerpo.querySelector('.qad-ahora').textContent = 'Cargando el día elegido…';
-    try { pintar(cuerpo, await cargar(usuarioId, f), usuarioId); }
+    try { pintar(cuerpo, await cargar(usuarioId, f), usuarioId, f === d.fecha ? opciones : { ...opciones, alerta: null }); }
     catch (e) { cuerpo.querySelector('.qad-ahora').textContent = 'No se pudo cargar: ' + e.message; }
   });
   pintarFilas();

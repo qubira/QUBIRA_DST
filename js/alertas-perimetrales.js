@@ -1,7 +1,7 @@
 import { Store } from './storage.js';
 import { icon, escapeHtml, formatDateTime } from './utils.js';
 import { confirmDialog, openModal, closeModal, toast } from './ui.js';
-import { abrirActividadDia } from './actividad-dia.js?v=1';
+import { abrirActividadDia } from './actividad-dia.js?v=2';
 import { isPointInPolygon, distanceToPolygon, calculatePolygonAreaKm2, calculateCentroid } from './geo-utils.js';
 
 let _locations = [];
@@ -11,7 +11,41 @@ let _filterStatus = 'all'; // 'all' | 'active' | 'today' | 'suspended'
 let _searchQuery = '';
 const _addressCache = {};
 
+const QAL_CSS = `
+.qal-lista{display:grid;gap:10px;padding:12px}
+.qal-card{display:grid;grid-template-columns:180px minmax(170px,1.1fr) minmax(170px,1.2fr) minmax(130px,.8fr) minmax(130px,.8fr);gap:10px 18px;align-items:center;
+  padding:14px 16px;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:12px;background:linear-gradient(90deg,#fff5f5,#fff 40%)}
+.qal-card.rec{border-color:#bbf7d0;border-left-color:#16a34a;background:linear-gradient(90deg,#f0fdf4,#fff 40%)}
+.qal-riesgo{display:grid;gap:4px;justify-items:start}
+.qal-riesgo small{font-size:11px;color:#b91c1c;font-weight:600}.qal-card.rec .qal-riesgo small{color:#15803d}
+.qal-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;white-space:nowrap;text-transform:uppercase;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.qal-badge.rec{background:#dcfce7;color:#15803d;border-color:#86efac;text-transform:none}
+.qal-dist{font-size:12px;font-weight:700;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:1px 7px}
+.qal-persona{display:flex;gap:10px;align-items:center;min-width:0}
+.qal-persona b{display:block;font-size:13.5px;color:var(--text)}.qal-persona small{font-size:11.5px;color:var(--text-muted)}
+.qal-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:#fee2e2;color:#b91c1c;flex:none}
+.qal-card.rec .qal-av{background:#dcfce7;color:#15803d}
+.qal-dato{display:grid;gap:2px;min-width:0}
+.qal-dato small{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);font-weight:600}
+.qal-dato b{font-size:12.5px;color:var(--text);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qal-mono{font-family:ui-monospace,monospace}.qal-dato em{font-style:normal;font-family:inherit;color:#059669;font-size:11px;font-weight:600}
+.qal-corta{font-size:11.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.qal-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#f1f5f9;color:#475569}
+.qal-chip.vivo{background:#fee2e2;color:#b91c1c}.qal-chip.vivo i{width:6px;height:6px;border-radius:50%;background:#dc2626;animation:qalpulso 1.4s infinite}
+.qal-chip.mal{background:#1f2937;color:#fff}
+@keyframes qalpulso{50%{opacity:.25}}
+.qal-acciones{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;border-top:1px dashed #f1d5d5;padding-top:10px}
+.qal-card.rec .qal-acciones{border-top-color:#d1fae5}
+.qal-ok{background:#16a34a;color:#fff;border:1px solid #16a34a}.qal-ok:hover{background:#15803d}
+.qal-nota{grid-column:1/-1;margin:0;font-size:12px;color:#14532d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 10px}
+.qal-nota span{color:#4b5563}
+@media (max-width:1100px){.qal-card{grid-template-columns:1fr 1fr}.qal-riesgo{grid-column:1/-1;grid-auto-flow:column;justify-content:start;align-items:center}}
+@media (max-width:620px){.qal-card{grid-template-columns:1fr}.qal-acciones{justify-content:stretch}.qal-acciones .btn{flex:1}}
+@media print{.qal-acciones{display:none}}
+`;
+
 export async function renderAlertasPerimetrales() {
+  if (!document.getElementById('qal-css')) { const st = document.createElement('style'); st.id = 'qal-css'; st.textContent = QAL_CSS; document.head.appendChild(st); }
   const container = document.getElementById('view-alertas-perimetrales');
   if (!container) return;
 
@@ -80,9 +114,10 @@ function getOutOfPerimeterAlerts() {
 
   // Actualizar contador del menú lateral
   const navBadge = document.getElementById('nav-alert-counter');
+  const sinRevisar = alerts.filter(a => !a.reconocida).length;
   if (navBadge) {
-    navBadge.textContent = alerts.length;
-    navBadge.style.display = alerts.length > 0 ? 'inline-block' : 'none';
+    navBadge.textContent = sinRevisar;
+    navBadge.style.display = sinRevisar > 0 ? 'inline-block' : 'none';
   }
 
   return alerts;
@@ -92,7 +127,9 @@ function renderViewContent() {
   const container = document.getElementById('view-alertas-perimetrales');
   if (!container) return;
 
-  const allAlerts = getOutOfPerimeterAlerts();
+  const todas = getOutOfPerimeterAlerts();
+  const allAlerts = todas.filter(a => !a.reconocida);          // alertas activas (sin revisar)
+  const reconocidas = todas.filter(a => a.reconocida);         // historial: graves ya reconocidas
   const activeAlertsCount = allAlerts.filter(a => a.isActiveSession).length;
   const uniqueUsersCount = new Set(allAlerts.map(a => a.usuario_id)).size;
   const perimeterVertices = _geofence?.points?.length || 0;
@@ -229,6 +266,9 @@ function renderViewContent() {
         <button class="geo-filter-btn ${(_filterStatus === 'suspended') ? 'active' : ''}" data-status="suspended">
           🚫 Cuentas Suspendidas
         </button>
+        <button class="geo-filter-btn ${(_filterStatus === 'historial') ? 'active' : ''}" data-status="historial" title="Alertas graves que DST ya verificó como movimiento reconocido">
+          ✓ Reconocidas · historial (${reconocidas.length})
+        </button>
       </div>
 
       <div class="geo-search-box-wrap">
@@ -243,7 +283,7 @@ function renderViewContent() {
     </div>
   `;
 
-  renderTableRows(allAlerts);
+  renderTableRows(todas);
   setupEvents();
 }
 
@@ -251,10 +291,13 @@ function renderTableRows(allAlerts) {
   const container = document.getElementById('alerts-table-container');
   if (!container) return;
 
-  let filtered = [...allAlerts];
+  // El historial muestra solo las reconocidas; el resto de filtros, solo las alertas sin revisar
+  let filtered = allAlerts.filter(a => _filterStatus === 'historial' ? a.reconocida : !a.reconocida);
 
   // Filtro por estado
-  if (_filterStatus === 'active') {
+  if (_filterStatus === 'historial') {
+    // ya filtrado
+  } else if (_filterStatus === 'active') {
     filtered = filtered.filter(a => a.isActiveSession);
   } else if (_filterStatus === 'today') {
     const today = new Date().toISOString().slice(0, 10);
@@ -295,7 +338,7 @@ function renderTableRows(allAlerts) {
     container.innerHTML = `
       <div class="empty-state" style="padding:48px 20px;text-align:center;">
         <div style="font-size:36px;margin-bottom:12px;">✅</div>
-        <strong style="font-size:15px;display:block;margin-bottom:6px;">No hay inicios de sesión fuera del perímetro</strong>
+        <strong style="font-size:15px;display:block;margin-bottom:6px;">${_filterStatus === 'historial' ? 'Todavía no hay movimientos reconocidos' : 'No hay alertas sin revisar'}</strong>
         <p style="color:var(--text-muted);max-width:440px;margin:0 auto 16px;">
           Todos los accesos registrados se encuentran dentro de la zona segura corporativa o no coinciden con los filtros aplicados.
         </p>
@@ -307,141 +350,99 @@ function renderTableRows(allAlerts) {
     return;
   }
 
-  container.innerHTML = `
-    <div class="table-wrap">
-      <table class="data-table" style="width:100%;border-collapse:collapse;">
-        <thead>
-          <tr style="background:#f8fafc;border-bottom:1px solid var(--border);text-align:left;font-size:12px;color:var(--text-muted);">
-            <th style="padding:12px 14px;">Clasificación / Riesgo</th>
-            <th style="padding:12px 14px;">Colaborador / Cuenta</th>
-            <th style="padding:12px 14px;">Coordenadas GPS</th>
-            <th style="padding:12px 14px;">Distancia Fuera de Zona</th>
-            <th style="padding:12px 14px;">IP / Red</th>
-            <th style="padding:12px 14px;">Fecha y Hora</th>
-            <th style="padding:12px 14px;">Estado</th>
-            <th style="padding:12px 14px;text-align:right;">Acciones Inmediatas</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${filtered.map(item => {
-            const lat = parseFloat(item.latitude);
-            const lng = parseFloat(item.longitude);
-            const accuracy = Math.round(item.accuracy || 0);
-            const initials = ((item.nombre?.[0] || item.username?.[0] || '?') + (item.apellidos?.[0] || '')).toUpperCase();
-            const isSuspended = item.usuario_estado === 'suspendido';
-            const isActive = item.isActiveSession;
-            const timeAgo = getTimeAgo(item.created_at);
+  container.innerHTML = `<div class="qal-lista">${filtered.map(tarjetaAlerta).join('')}</div>`;
+}
 
-            return `
-              <tr class="alert-row-danger" style="border-bottom:1px solid #f1f5f9;">
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  <span class="badge-sospechoso-alto">
-                    <span class="pulsing-red-dot"></span>
-                    🚨 SOSPECHOSO ALTO
-                  </span>
-                  <div style="font-size:10.5px;color:#dc2626;font-weight:600;margin-top:4px;">
-                    Fuera de Rango Perimetral
-                  </div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  <div style="display:flex;align-items:center;gap:10px;">
-                    <div class="geo-card-avatar" style="background:#fee2e2;color:#b91c1c;font-weight:700;">
-                      ${initials}
-                    </div>
-                    <div>
-                      <strong style="font-size:13px;display:block;color:var(--text);">
-                        ${escapeHtml(item.nombre || item.username)} ${escapeHtml(item.apellidos || '')}
-                      </strong>
-                      <span style="font-size:11.5px;color:var(--text-muted);">
-                        @${escapeHtml(item.username)} · ${escapeHtml(item.rol || item.area || 'Colaborador')}
-                      </span>
-                    </div>
-                  </div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  <div style="font-family:monospace;font-size:12px;font-weight:600;color:var(--text);">
-                    ${lat.toFixed(5)}, ${lng.toFixed(5)}
-                  </div>
-                  <div style="font-size:11px;color:#059669;font-weight:600;">
-                    Margen GPS: ±${accuracy}m
-                  </div>
-                  <div style="font-size:11px;color:#64748b;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="addr-forensic-${item.id}">
-                    ${escapeHtml(item.address || 'Ubicación remota')}
-                  </div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  <span class="badge-distance-out">
-                    +${item.distanceOutKm.toFixed(1)} km
-                  </span>
-                  <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">
-                    del límite permitido
-                  </div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span style="font-family:monospace;font-size:12px;font-weight:600;color:var(--text);">
-                      ${escapeHtml(item.ip_address || '-')}
-                    </span>
-                    ${item.ip_address ? `
-                      <button class="btn-copy-mini" onclick="window.copyToClipboard('${escapeHtml(item.ip_address)}')" title="Copiar IP">
-                        📋
-                      </button>
-                    ` : ''}
-                  </div>
-                  <div style="font-size:10.5px;color:var(--text-muted);max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(item.user_agent || '')}">
-                    ${escapeHtml(item.user_agent ? item.user_agent.split(' ')[0] : 'Dispositivo Web')}
-                  </div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;white-space:nowrap;">
-                  <div style="font-size:12px;font-weight:600;color:var(--text);">${formatDateTime(item.created_at)}</div>
-                  <div style="font-size:11px;color:var(--text-muted);">${timeAgo}</div>
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;">
-                  ${isSuspended
-                    ? `<span class="geo-card-status suspendido">🚫 Cuenta Suspendida</span>`
-                    : (isActive
-                        ? `<span class="geo-card-status activo" style="background:#fee2e2;color:#b91c1c;border:1px solid #f87171;">⚡ Sesión Activa</span>`
-                        : `<span class="badge gray">Acceso Finalizado</span>`
-                      )
-                  }
-                </td>
-
-                <td style="padding:12px 14px;vertical-align:middle;text-align:right;">
-                  <div style="display:inline-flex;gap:6px;align-items:center;">
-                    <button class="btn btn-sm btn-secondary" onclick="window.verActividadDia(${item.usuario_id}, '${escapeHtml(String(item.created_at || ''))}', '${escapeHtml(((item.nombre || '') + ' ' + (item.apellidos || '')).trim() || item.username || '').replace(/'/g, '&#39;')}')" title="Ver todo lo que hizo ese día: sesiones, módulos, acciones y documentos">
-                      🕵️ Actividad del día
-                    </button>
-                    <button class="btn btn-sm btn-primary" onclick="window.viewIncidentOnMap(${lat}, ${lng}, '${item.id}', ${item.usuario_id})" title="Abrir y centrar en el mapa">
-                      📍 Ver en Mapa
-                    </button>
-
-                    ${isSuspended
-                      ? `<button class="btn btn-sm btn-secondary" onclick="window.reactivateUserAlert(${item.usuario_id})" title="Reactivar usuario">
-                          ✓ Reactivar
-                        </button>`
-                      : `<button class="btn btn-sm btn-danger" onclick="window.suspendUserAlert(${item.usuario_id}, '${escapeHtml(item.username)}', ${lat}, ${lng}, ${item.distanceOutKm.toFixed(1)})" title="Suspender cuenta de inmediato por acceso fuera de perímetro">
-                          🚫 Suspender
-                        </button>`
-                    }
-
-                    <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary" title="Abrir en Google Maps">
-                      🗺️
-                    </a>
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
+/* Una alerta = una tarjeta: riesgo, persona, dónde, cuándo y acciones, sin scroll horizontal */
+function tarjetaAlerta(item) {
+  const lat = parseFloat(item.latitude), lng = parseFloat(item.longitude);
+  const accuracy = Math.round(item.accuracy || 0);
+  const nombre = `${item.nombre || item.username || ''} ${item.apellidos || ''}`.trim();
+  const initials = ((item.nombre?.[0] || item.username?.[0] || '?') + (item.apellidos?.[0] || '')).toUpperCase();
+  const isSuspended = item.usuario_estado === 'suspendido';
+  const rec = item.reconocida;
+  const simulada = !/^\d+$/.test(String(item.id));
+  const nombreAttr = escapeHtml(nombre).replace(/'/g, '&#39;');
+  const estado = isSuspended ? '<span class="qal-chip mal">🚫 Cuenta suspendida</span>'
+    : item.isActiveSession ? '<span class="qal-chip vivo"><i></i>Sesión activa</span>'
+    : '<span class="qal-chip">Acceso finalizado</span>';
+  return `
+  <article class="qal-card ${rec ? 'rec' : ''}">
+    <div class="qal-riesgo">
+      ${rec
+        ? `<span class="qal-badge rec">✓ Movimiento reconocido</span><small>Fue alerta grave</small>`
+        : `<span class="qal-badge"><span class="pulsing-red-dot"></span>Sospechoso alto</span><small>Fuera del perímetro</small>`}
+      <span class="qal-dist">+${item.distanceOutKm.toFixed(1)} km</span>
     </div>
-  `;
+    <div class="qal-persona">
+      <span class="qal-av">${escapeHtml(initials)}</span>
+      <div><b>${escapeHtml(nombre)}</b><small>@${escapeHtml(item.username)} · ${escapeHtml(item.rol || item.area || 'Colaborador')}</small></div>
+    </div>
+    <div class="qal-dato">
+      <small>Ubicación</small>
+      <b class="qal-mono">${lat.toFixed(5)}, ${lng.toFixed(5)} <em>±${accuracy} m</em></b>
+      <span class="qal-corta" id="addr-forensic-${item.id}" title="${escapeHtml(item.address || '')}">${escapeHtml(item.address || 'Ubicación remota')}</span>
+    </div>
+    <div class="qal-dato">
+      <small>Red</small>
+      <b class="qal-mono">${escapeHtml(item.ip_address || '—')}${item.ip_address ? ` <button class="btn-copy-mini" onclick="window.copyToClipboard('${escapeHtml(item.ip_address)}')" title="Copiar IP" aria-label="Copiar IP">📋</button>` : ''}</b>
+      <span class="qal-corta" title="${escapeHtml(item.user_agent || '')}">${escapeHtml(item.user_agent ? item.user_agent.split(' ')[0] : 'Dispositivo web')}</span>
+    </div>
+    <div class="qal-dato">
+      <small>Fecha y hora</small>
+      <b>${formatDateTime(item.created_at)}</b>
+      <span class="qal-corta">${getTimeAgo(item.created_at)} · ${estado}</span>
+    </div>
+    <div class="qal-acciones">
+      <button class="btn btn-sm btn-secondary" onclick="window.verActividadDia(${item.usuario_id}, '${escapeHtml(String(item.created_at || ''))}', '${nombreAttr}', '${escapeHtml(String(item.id))}')" title="Todo lo que hizo ese día">🕵️ Actividad</button>
+      <button class="btn btn-sm btn-secondary" onclick="window.viewIncidentOnMap(${lat}, ${lng}, '${item.id}', ${item.usuario_id})" title="Centrar en el mapa">📍 Mapa</button>
+      ${rec
+        ? `<button class="btn btn-sm btn-secondary" onclick="window.reabrirAlerta('${escapeHtml(String(item.id))}')" title="Volver a tratarla como alerta activa">↩ Reabrir</button>`
+        : simulada ? '' : `<button class="btn btn-sm qal-ok" onclick="window.reconocerAlerta('${escapeHtml(String(item.id))}', '${nombreAttr}')" title="Se verificó: pasa al historial como movimiento reconocido">✓ Reconocer</button>`}
+      ${isSuspended
+        ? `<button class="btn btn-sm btn-secondary" onclick="window.reactivateUserAlert(${item.usuario_id})">✓ Reactivar</button>`
+        : rec ? '' : `<button class="btn btn-sm btn-danger" onclick="window.suspendUserAlert(${item.usuario_id}, '${escapeHtml(item.username)}', ${lat}, ${lng}, ${item.distanceOutKm.toFixed(1)})" title="Suspender la cuenta de inmediato">🚫 Suspender</button>`}
+      <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener" class="btn btn-sm btn-secondary" title="Abrir en Google Maps" aria-label="Abrir en Google Maps">🗺️</a>
+    </div>
+    ${rec ? `<p class="qal-nota"><b>${escapeHtml(rec.clasificacion)}</b> · ${escapeHtml(rec.motivo)} <span>— ${escapeHtml(rec.reconocido_por || 'DST')}, ${formatDateTime(rec.reconocido_en)}</span></p>` : ''}
+  </article>`;
+}
+
+/* Reconocer: se verificó el movimiento; deja de contar como alerta y queda en el historial */
+const CLASIFICACIONES_REC = ['Movimiento laboral autorizado', 'Trabajo remoto o comisión', 'Error de ubicación (GPS)', 'Otro'];
+export function promptReconocerAlerta(locId, nombre, alTerminar) {
+  const modal = openModal({
+    title: '✓ Reconocer movimiento',
+    size: 'sm',
+    bodyHtml: `
+      <div style="display:grid;gap:12px;font-size:13px">
+        <p style="margin:0;color:var(--text-muted)">La alerta de <b style="color:var(--text)">${escapeHtml(nombre || 'este usuario')}</b> no se borra: pasa al <b>historial</b> como «grave · movimiento reconocido», con tu nombre, la fecha y el motivo. Deja de contar en las alertas activas.</p>
+        <label style="display:grid;gap:4px"><b>Clasificación</b>
+          <select id="rec-clasif" class="input">${CLASIFICACIONES_REC.map(c => `<option>${c}</option>`).join('')}</select></label>
+        <label style="display:grid;gap:4px"><b>¿Qué se verificó?</b>
+          <textarea id="rec-motivo" class="input" rows="3" maxlength="600" placeholder="Ej.: reunión con cliente en UTP, confirmado por su jefe inmediato"></textarea></label>
+      </div>`,
+    footerHtml: '<button class="btn btn-secondary" data-close>Cancelar</button><button class="btn btn-primary" id="rec-ok">✓ Reconocer</button>',
+  });
+  modal.querySelector('#rec-motivo').focus();
+  modal.querySelector('#rec-ok').addEventListener('click', async ev => {
+    const motivo = modal.querySelector('#rec-motivo').value.trim();
+    if (motivo.length < 5) { toast('Escribe qué se verificó', 'error'); modal.querySelector('#rec-motivo').focus(); return; }
+    ev.currentTarget.disabled = true;
+    try {
+      await Store.reconocerAlerta(locId, { clasificacion: modal.querySelector('#rec-clasif').value, motivo });
+      closeModal();
+      toast('Movimiento reconocido: la alerta pasó al historial', 'success');
+      if (alTerminar) alTerminar(); else loadData();
+    } catch (e) { toast(e.message, 'error'); ev.currentTarget.disabled = false; }
+  });
+}
+
+async function reabrirAlerta(locId) {
+  const ok = await confirmDialog('La alerta volverá a la lista activa y al contador. ¿Continuar?', { title: 'Reabrir alerta', confirmLabel: 'Reabrir', danger: false }).catch(() => false);
+  if (!ok) return;
+  try { await Store.reabrirAlerta(locId); toast('Alerta reabierta', 'info'); loadData(); }
+  catch (e) { toast(e.message, 'error'); }
 }
 
 function setupEvents() {
@@ -499,7 +500,15 @@ function setupEvents() {
   });
 
   // Globales para acciones de fila
-  window.verActividadDia = (userId, creadoEn, nombre) => abrirActividadDia(userId, creadoEn, nombre);
+  window.verActividadDia = (userId, creadoEn, nombre, locId) => {
+    const a = getOutOfPerimeterAlerts().find(x => String(x.id) === String(locId));
+    abrirActividadDia(userId, creadoEn, nombre, {
+      alerta: a && /^\d+$/.test(String(a.id)) ? { id: a.id, reconocida: a.reconocida, distancia: a.distanceOutKm } : null,
+      onReconocer: () => promptReconocerAlerta(locId, nombre, loadData),
+    });
+  };
+  window.reconocerAlerta = (locId, nombre) => promptReconocerAlerta(locId, nombre);
+  window.reabrirAlerta = reabrirAlerta;
   window.viewIncidentOnMap = (lat, lng, locId, userId) => {
     // Guardar coordenadas de salto para el mapa
     sessionStorage.setItem('qubira_dst_jump_target', JSON.stringify({ lat, lng, locId, userId }));

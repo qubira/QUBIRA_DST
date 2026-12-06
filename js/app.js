@@ -11,11 +11,11 @@ import { renderUsuarios } from './usuarios.js';
 import { renderPermisos } from './permisos.js';
 import { renderSesiones } from './sesiones.js';
 import { renderBloqueos2fa } from './bloqueos2fa.js';
-import { renderGeolocalizacion } from './geolocalizacion.js';
+import { renderGeolocalizacion } from './geolocalizacion.js?v=20261205a';
 import { renderIp } from './ip.js';
 import { renderRedEmpresa } from './red-empresa.js';
 import { renderAuditoria } from './auditoria.js';
-import { renderAlertasPerimetrales } from './alertas-perimetrales.js?v=20261205b';
+import { renderAlertasPerimetrales } from './alertas-perimetrales.js?v=20261205c';
 import { renderCuentasSin2fa } from './cuentas-sin-2fa.js?v=20261205a';
 import { renderAlmacenamiento } from './almacenamiento.js';
 

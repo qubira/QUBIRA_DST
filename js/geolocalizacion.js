@@ -550,8 +550,9 @@ function updatePerimeterAlertUI() {
   // Actualizar contador del menú lateral en index.html
   const navAlertCounter = document.getElementById('nav-alert-counter');
   if (navAlertCounter) {
-    navAlertCounter.textContent = count;
-    navAlertCounter.style.display = count > 0 ? 'inline-block' : 'none';
+    const sinRevisar = _outOfBoundsLocations.filter(l => !l.reconocida).length; // las reconocidas quedan en el historial
+    navAlertCounter.textContent = sinRevisar;
+    navAlertCounter.style.display = sinRevisar > 0 ? 'inline-block' : 'none';
   }
 
   const hasPerimeter = _geofence && _geofence.points && _geofence.points.length >= 3;
