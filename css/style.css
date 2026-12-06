@@ -30,7 +30,7 @@
   --radius-sm: 6px;
   --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
   --shadow-md: 0 10px 25px -5px rgba(0,0,0,.08), 0 4px 6px -4px rgba(0,0,0,.05);
-  --sidebar-w: 264px;
+  --sidebar-w: 236px;
 }
 
 html, body {
@@ -1768,3 +1768,8 @@ body.sidebar-colapsada .sidebar__logout-btn { width: 44px; height: 38px; padding
   .geo-drawing-floating-bar { flex-direction: column; align-items: stretch; }
 }
 
+
+/* Menú más angosto: cada opción en una sola línea */
+.sidebar .nav-item { white-space: nowrap; gap: 10px; font-size: 13px; }
+.sidebar .nav-item .badge { flex: none; }
+.sidebar .nav-section-label { white-space: nowrap; }
