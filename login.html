@@ -114,6 +114,8 @@ async function checkExistingSession() {
 
 (function init() {
   const code = new URLSearchParams(location.search).get('handoff');
+  const vista = new URLSearchParams(location.search).get('vista'); // desde el hub: abrir directo esa sección
+  if (vista && /^[a-z0-9-]{2,40}$/.test(vista)) sessionStorage.setItem('dst_vista_inicial', vista);
   if (code) { exchangeHandoff(code); return; }
   checkExistingSession();
 })();

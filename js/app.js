@@ -179,7 +179,9 @@ function isAuthorized(user) {
   initNav();
   checkSin2faBadge();
   try {
-    renderView('dashboard');
+    const vistaInicial = sessionStorage.getItem('dst_vista_inicial');
+    sessionStorage.removeItem('dst_vista_inicial');
+    renderView(vistaInicial && VIEWS[vistaInicial] ? vistaInicial : 'dashboard');
   } catch (err) {
     if (err?.message !== 'SESSION_EXPIRED') showBootError();
   }
