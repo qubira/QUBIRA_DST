@@ -1,4 +1,4 @@
-import { Store } from './storage.js';
+import { Store } from './storage.js?v=2';
 import { escapeHtml as esc, icon } from './utils.js';
 import { closeModal, confirmDialog, openModal, toast } from './ui.js';
 
@@ -68,28 +68,50 @@ function ramasDeRed(sesiones, registradas = []) {
   return [...ramas.values()];
 }
 
-function topologiaRedes(ramas, activa) {
-  if (!ramas.length) return '<p class="mc-vacio">No hay IP para los filtros seleccionados.</p>';
-  return `<div class="mc-redes-scroll"><div class="mc-redes-arbol">
-    <div class="mc-redes-raiz">${icon('globe')}<strong>Internet</strong></div>
-    <ul>${ramas.map(rama => `<li><button type="button" data-mc-red-nodo="${esc(rama.clave)}" aria-pressed="${rama.clave === activa}">
-      <strong>${esc(rama.ip || 'IP sin registrar')}</strong>
-      <small>${esc(rama.nombre || (rama.registrada ? 'Red registrada' : 'Salida observada'))}</small>
-      <span>${rama.filas.length} ${rama.filas.length === 1 ? 'sesión' : 'sesiones'}${rama.registrada ? ' · Registrada' : ''}</span>
-    </button></li>`).join('')}</ul>
-  </div></div>`;
+function topologiaRedes(ramas, cerradas) {
+  if (!ramas.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
+  const porCuenta = new Map();
+  const redes = ramas.map(rama => {
+    const cuentas = new Map();
+    for (const sesion of rama.filas) {
+      const clave = String(sesion.usuario_id ?? sesion.username);
+      if (!cuentas.has(clave)) cuentas.set(clave, []);
+      cuentas.get(clave).push(sesion);
+      if (!porCuenta.has(clave)) porCuenta.set(clave, new Map());
+      if (rama.ip) porCuenta.get(clave).set(rama.clave, rama.ip);
+    }
+    return { ...rama, cuentas };
+  });
+  const grupos = redes.map(rama => {
+    const clave = JSON.stringify(['red', rama.clave]);
+    const cuentas = [...rama.cuentas].map(([id, sesiones]) => {
+      const nodo = JSON.stringify([rama.clave, id]);
+      const otras = [...porCuenta.get(id)].filter(([red]) => red !== rama.clave);
+      const enlaces = otras.length ? '<div class="mc-saltos"><span>También conectada desde</span>' + otras.map(([red, ip]) =>
+        '<button type="button" data-mc-salto="' + esc(JSON.stringify([red, id])) + '">' + esc(ip) + '</button>').join('') + '</div>' : '';
+      const historial = [...sesiones].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      return '<li><details class="mc-arbol-cuenta" data-mc-nodo="' + esc(nodo) + '"' + (cerradas.has(nodo) ? '' : ' open') + '>'
+        + '<summary><span>' + esc(nombreSesion(historial[0])) + '</span><small>@' + esc(historial[0].username) + ' · ' + historial.length + (historial.length === 1 ? ' sesión' : ' sesiones') + '</small></summary>'
+        + enlaces + '<ol class="mc-arbol-sesiones">' + historial.map(nodoSesion).join('') + '</ol></details></li>';
+    }).join('');
+    return '<li><details class="mc-arbol-ip" data-mc-nodo="' + esc(clave) + '"' + (cerradas.has(clave) ? '' : ' open') + '>'
+      + '<summary><span>' + esc(rama.ip || 'IP sin registrar') + '</span><small>' + esc(rama.nombre || 'IP de salida observada')
+      + ' · ' + rama.filas.length + (rama.filas.length === 1 ? ' sesión' : ' sesiones') + (rama.registrada ? ' · Registrada' : '') + '</small></summary>'
+      + (cuentas ? '<ul class="mc-arbol-cuentas">' + cuentas + '</ul>' : '<p class="mc-vacio">Sin sesiones para este periodo.</p>') + '</details></li>';
+  }).join('');
+  return '<div class="mc-arbol-scroll" tabindex="0" aria-label="Ramas de conexión"><div class="mc-arbol">'
+    + '<div class="mc-redes-raiz">' + icon('globe') + '<strong>Internet</strong><small>' + redes.length + ' ramas</small></div>'
+    + '<ul class="mc-arbol-ips">' + grupos + '</ul></div></div>';
 }
 
-function historialCuenta(sesiones, elegida) {
-  if (!elegida) return '<p class="mc-vacio">Selecciona un equipo para consultar su historial por IP.</p>';
-  const cuenta = s => String(s.usuario_id ?? s.username);
-  const historial = sesiones.filter(s => cuenta(s) === cuenta(elegida))
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const ips = new Set(historial.map(s => s.ip).filter(Boolean));
-  return `<div class="mc-historial-cuenta"><strong>${esc(nombreSesion(elegida))}</strong><span>${historial.length} sesiones · ${ips.size} ${ips.size === 1 ? 'IP observada' : 'IP observadas'}</span></div>
-    <div class="mc-tabla-wrap"><table class="mc-tabla"><thead><tr><th>IP de salida</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead><tbody>
-    ${historial.map(s => `<tr class="${String(s.id) === String(elegida.id) ? 'mc-seleccion' : ''}"><th scope="row"><button type="button" data-mc-hist-sesion="${esc(s.id)}">${esc(s.ip || 'Sin IP')}</button><small>${esc(s.red || s.plataforma)}</small></th><td>${horaTabla(s.created_at)}</td><td>${horaTabla(s.fin)}</td><td><span class="mc-estado-sesion mc-color-${tono(s)}"><i class="mc-punto"></i>${s.activa ? 'Conectado' : 'Desconectado'}</span></td></tr>`).join('')}
-    </tbody></table></div>`;
+function nodoSesion(s) {
+  const ubicacion = s.ubicacion;
+  const sitio = ubicacion ? ubicacion.direccion || ubicacion.lat.toFixed(5) + ', ' + ubicacion.lng.toFixed(5) : '';
+  return '<li class="mc-arbol-sesion mc-color-' + tono(s) + '"><div class="mc-arbol-sesion-cab">'
+    + '<strong>' + esc(s.plataforma) + (s.modulo ? ' · ' + esc(s.modulo) : '') + '</strong><span class="mc-estado-sesion"><i class="mc-punto"></i>'
+    + (s.activa ? 'Conectado' : 'Desconectado') + '</span></div>'
+    + '<dl><dt>Inicio</dt><dd>' + fecha(s.created_at) + '</dd><dt>Fin</dt><dd>' + (s.activa ? 'En curso' : fecha(s.fin)) + '</dd></dl>'
+    + '<small>' + esc(perimetros[s.perimetro]) + (sitio ? ' · ' + esc(sitio) : '') + '</small></li>';
 }
 
 function tarjeta(s) {
@@ -288,7 +310,7 @@ export function renderMapaConexiones() {
       <div class="mc-titulo">${icon('globe')}<div><h2>Interconexión por IP</h2><p>Sesiones de escritorio por IP pública observada</p></div></div>
       <div class="mc-filtros">
         <label>Buscar<input type="search" data-mc-buscar placeholder="Usuario, equipo o IP"></label>
-        <label>Periodo<select data-mc-dias><option value="hoy">Hoy · Lima</option><option value="1" selected>Últimas 24 horas</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option></select></label>
+        <label>Periodo<select data-mc-dias><option value="hoy">Hoy · Lima</option><option value="1" selected>Últimas 24 horas</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="todo">Todo el historial</option></select></label>
         <label>Mostrar<select data-mc-filtro><option value="todas">Todas</option><option value="activas">Conectadas</option><option value="cerradas">Desconectadas</option><option value="fuera">Fuera del perímetro</option></select></label>
         <button class="btn" type="button" data-mc-actualizar>Actualizar</button>
         <button class="btn" type="button" data-mc-salir-ampliado hidden>${icon('close')} Salir del detalle</button>
@@ -300,7 +322,7 @@ export function renderMapaConexiones() {
       <p class="mc-estado"></p>
       <span class="mc-cadencia">Actualización cada 5 s</span>
     </div>
-    <section class="mc-panel mc-vista-redes" data-mc-vista-redes hidden><header class="mc-panel-cab"><h3>Todas las redes e IP</h3></header><div data-mc-redes></div></section>
+    <section class="mc-panel mc-vista-redes" data-mc-vista-redes hidden><header class="mc-panel-cab"><h3>Redes, cuentas y sesiones</h3></header><div data-mc-redes></div><div class="mc-arbol-pie"><button type="button" class="btn btn-secondary" data-mc-mas-historial hidden>Cargar más sesiones</button><span data-mc-estado-historial role="status"></span></div></section>
     <div class="mc-dashboard">
       <section class="mc-panel mc-topologia">
         <header class="mc-panel-cab"><h3>Topología de conexión</h3><div class="mc-control-topologia"><label>IP de salida<select data-mc-red></select></label><button class="btn" type="button" data-mc-ampliar aria-expanded="false" aria-controls="mc-explorador">${icon('eye')} Más detalle</button></div></header>
@@ -317,7 +339,6 @@ export function renderMapaConexiones() {
       <div class="mc-lateral">
         <section class="mc-panel"><header class="mc-panel-cab"><h3>Sesiones de esta IP</h3></header><div class="mc-tabla-wrap" data-mc-tabla></div></section>
         <section class="mc-panel"><header class="mc-panel-cab"><h3>Geolocalización</h3></header><div class="mc-mapa"><div data-mc-mapa aria-label="Mapa de ubicaciones registradas"></div><p data-mc-gps></p></div></section>
-        <section class="mc-panel" data-mc-vista-historial hidden><header class="mc-panel-cab"><h3>Historial de la cuenta por IP</h3></header><div data-mc-historial></div></section>
         <section class="mc-panel"><header class="mc-panel-cab"><h3>Resumen del filtro</h3></header><div class="mc-resumen" data-mc-resumen></div></section>
       </div>
     </div>
@@ -336,6 +357,12 @@ export function renderMapaConexiones() {
   let cerrando = false;
   let ampliado = false;
   let claveSeleccionada = '';
+  let periodoAnterior = '1';
+  let cursorHistorial = null;
+  let cargoHistorial = false;
+  let cargandoHistorial = false;
+  let versionHistorial = 0;
+  const adicionales = new Map();
   const activa = () => turno === generacion && vista.classList.contains('active');
 
   function mostrarEstado(disponible) {
@@ -348,7 +375,7 @@ export function renderMapaConexiones() {
   function mostrarActualizacion() {
     estado.textContent = 'Última actualización ' + relojLima.format(new Date(datos.actualizado)) + ' · Hora de Lima'
       + (datos.perimetro ? ' · ' + datos.perimetro : ' · Sin perímetro configurado')
-      + (datos.limitado ? ' · Se muestran hasta 1 000 sesiones.' : '');
+      + (datos.limitado && !ampliado ? ' · Se muestran hasta 1 000 sesiones.' : '');
   }
 
   function pintarRegistro() {
@@ -361,15 +388,33 @@ export function renderMapaConexiones() {
     registroAnterior = html;
   }
 
+  function pintarArbol() {
+    const panel = buscar('redes');
+    const scroll = panel.firstElementChild?.scrollLeft || 0;
+    const cerradas = new Set([...panel.querySelectorAll('details:not([open])')].map(n => n.dataset.mcNodo));
+    const sesiones = new Map(adicionales);
+    for (const s of datos.sesiones) sesiones.set(String(s.id), s);
+    const filas = buscarSesiones([...sesiones.values()], filtro.value, buscar('buscar').value);
+    panel.innerHTML = topologiaRedes(ramasDeRed(filas, datos.redes_registradas), cerradas);
+    if (panel.firstElementChild) panel.firstElementChild.scrollLeft = scroll;
+    buscar('mas-historial').hidden = !cursorHistorial;
+    buscar('mas-historial').disabled = cargandoHistorial;
+  }
+
   function pintar(ajustar) {
     if (!datos) return;
+    if (ampliado) {
+      pintarArbol();
+      mostrarActualizacion();
+      return;
+    }
     const foco = document.activeElement;
-    const grupoFoco = ['grafo', 'tabla', 'pagina', 'redes', 'historial'].find(clave => buscar(clave).contains(foco));
+    const grupoFoco = ['grafo', 'tabla', 'pagina'].find(clave => buscar(clave).contains(foco));
     const sesionFoco = foco?.dataset?.mcSesion;
     const pasoFoco = foco?.dataset?.mcPaso;
     const sesiones = buscarSesiones(datos.sesiones, filtro.value, buscar('buscar').value);
     visibles = sesiones;
-    const ramas = ramasDeRed(sesiones, ampliado ? datos.redes_registradas : []);
+    const ramas = ramasDeRed(sesiones);
     const anterior = claveSeleccionada;
     const rama = ramas.find(r => r.clave === anterior) || ramas[0];
     const opciones = ramas.map(r => `<option value="${esc(r.clave)}">${esc(r.ip || 'IP sin registrar')} · ${r.filas.length}</option>`).join('');
@@ -392,17 +437,6 @@ export function renderMapaConexiones() {
     const desplazamiento = ajustar === 'rama' ? 0 : tablaContenedor.scrollTop;
     tablaContenedor.innerHTML = sesionesRama.length ? tabla(sesionesRama, seleccion) : '<p class="mc-vacio">Sin sesiones para mostrar.</p>';
     tablaContenedor.scrollTop = desplazamiento;
-    if (ampliado) {
-      const redes = buscar('redes');
-      const scroll = redes.firstElementChild?.scrollLeft || 0;
-      redes.innerHTML = topologiaRedes(ramas, claveSeleccionada);
-      if (redes.firstElementChild) redes.firstElementChild.scrollLeft = scroll;
-      const historial = buscar('historial');
-      const posicion = historial.querySelector('.mc-tabla-wrap')?.scrollTop || 0;
-      historial.innerHTML = historialCuenta(datos.sesiones, elegida);
-      const lista = historial.querySelector('.mc-tabla-wrap');
-      if (lista) lista.scrollTop = posicion;
-    }
     const dentro = sesiones.filter(s => s.perimetro === 'dentro').length;
     const fuera = sesiones.filter(s => s.perimetro === 'fuera').length;
     const desconectadas = sesiones.filter(s => !s.activa).length;
@@ -415,10 +449,7 @@ export function renderMapaConexiones() {
     mostrarActualizacion();
     if (grupoFoco && !ajustar) {
       const botones = buscar(grupoFoco).querySelectorAll('button');
-      const mismo = [...botones].find(b => sesionFoco ? b.dataset.mcSesion === sesionFoco
-        : pasoFoco ? b.dataset.mcPaso === pasoFoco
-        : foco.dataset.mcRedNodo ? b.dataset.mcRedNodo === foco.dataset.mcRedNodo
-        : b.dataset.mcHistSesion === foco.dataset.mcHistSesion);
+      const mismo = [...botones].find(b => sesionFoco ? b.dataset.mcSesion === sesionFoco : b.dataset.mcPaso === pasoFoco);
       mismo?.focus({ preventScroll: true });
     }
   }
@@ -429,16 +460,17 @@ export function renderMapaConexiones() {
     if (!automatica) actualizar.disabled = true;
     if (!datos) estado.textContent = 'Cargando conexiones…';
     try {
-      const respuesta = await Store.getMapaConexiones(dias.value);
+      const respuesta = await Store.getMapaConexiones(dias.value, ampliado ? 'inicio' : undefined);
       if (!activa() || actual !== peticion) return;
       datos = respuesta;
-      const nuevaFirma = JSON.stringify([datos.sesiones, datos.redes_registradas]);
+      if (ampliado && !cargoHistorial) cursorHistorial = datos.siguiente;
+      const nuevaFirma = JSON.stringify([datos.sesiones, datos.redes_registradas, datos.limitado, datos.siguiente]);
       if (nuevaFirma !== firma) {
         firma = nuevaFirma;
         pintar();
       } else {
         mostrarActualizacion();
-        pintarRegistro();
+        if (!ampliado) pintarRegistro();
       }
       mostrarEstado(true);
     } catch (error) {
@@ -508,20 +540,27 @@ export function renderMapaConexiones() {
   function mostrarAmpliado(abrir) {
     ampliado = abrir;
     explorador.classList.toggle('mc-expandido', abrir);
+    explorador.querySelector('.mc-titulo h2').textContent = abrir ? 'Topología de conexión' : 'Interconexión por IP';
+    explorador.querySelector('.mc-titulo p').textContent = abrir
+      ? 'Abre o contrae cada rama y sigue los enlaces entre IP de una misma cuenta.'
+      : 'Sesiones de escritorio por IP pública observada';
     if (abrir) {
+      periodoAnterior = dias.value;
+      dias.value = 'todo';
       explorador.setAttribute('role', 'dialog');
       explorador.setAttribute('aria-modal', 'true');
       explorador.setAttribute('aria-label', 'Mapa ampliado de conexiones');
     } else {
+      dias.value = periodoAnterior;
       for (const atributo of ['role', 'aria-modal', 'aria-label']) explorador.removeAttribute(atributo);
     }
     ampliar.setAttribute('aria-expanded', String(abrir));
     ampliar.hidden = abrir;
     salirAmpliado.hidden = !abrir;
     buscar('vista-redes').hidden = !abrir;
-    buscar('vista-historial').hidden = !abrir;
-    pintar();
-    requestAnimationFrame(() => dibujarMapa(sesionesRama, seleccion, puntos));
+    cambiarPeriodo();
+    if (abrir) explorador.scrollTop = 0;
+    else requestAnimationFrame(() => dibujarMapa(sesionesRama, seleccion, puntos));
     (abrir ? salirAmpliado : ampliar).focus({ preventScroll: true });
   }
 
@@ -531,7 +570,7 @@ export function renderMapaConexiones() {
     if (!ampliado) return;
     if (e.key === 'Escape') { e.stopPropagation(); mostrarAmpliado(false); }
     if (e.key === 'Tab') {
-      const controles = [...explorador.querySelectorAll('button, select, input, a[href], [tabindex="0"]')]
+      const controles = [...explorador.querySelectorAll('button, select, input, summary, a[href], [tabindex="0"]')]
         .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
       const destino = e.shiftKey && e.target === controles[0] ? controles.at(-1)
         : !e.shiftKey && e.target === controles.at(-1) ? controles[0] : null;
@@ -539,30 +578,56 @@ export function renderMapaConexiones() {
     }
   });
   buscar('redes').addEventListener('click', e => {
-    const nodo = e.target.closest('[data-mc-red-nodo]');
-    if (!nodo) return;
-    const clave = nodo.dataset.mcRedNodo;
-    seleccionarRed(clave);
-    [...buscar('redes').querySelectorAll('[data-mc-red-nodo]')].find(b => b.dataset.mcRedNodo === clave)?.focus({ preventScroll: true });
-  });
-  buscar('historial').addEventListener('click', e => {
-    const boton = e.target.closest('[data-mc-hist-sesion]');
+    const boton = e.target.closest('[data-mc-salto]');
     if (!boton) return;
-    const sesion = datos.sesiones.find(s => String(s.id) === boton.dataset.mcHistSesion);
-    if (!sesion) return;
-    if (!visibles.some(s => String(s.id) === String(sesion.id))) {
-      filtro.value = 'todas';
-      buscar('buscar').value = '';
+    const destino = [...buscar('redes').querySelectorAll('.mc-arbol-cuenta')]
+      .find(nodo => nodo.dataset.mcNodo === boton.dataset.mcSalto);
+    if (!destino) return;
+    destino.closest('.mc-arbol-ip').open = true;
+    destino.open = true;
+    destino.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    destino.querySelector('summary').focus({ preventScroll: true });
+  });
+  function cambiarPeriodo() {
+    versionHistorial++;
+    cargoHistorial = false;
+    cargandoHistorial = false;
+    cursorHistorial = null;
+    adicionales.clear();
+    firma = '';
+    if (ampliado) {
+      buscar('redes').innerHTML = '<p class="mc-vacio">Cargando ramificaciones…</p>';
+      buscar('mas-historial').hidden = true;
+      buscar('estado-historial').textContent = '';
     }
-    claveSeleccionada = claveRed(sesion);
-    seleccion = String(sesion.id);
-    pintar('seleccion');
-    [...buscar('historial').querySelectorAll('[data-mc-hist-sesion]')]
-      .find(b => b.dataset.mcHistSesion === seleccion)?.focus({ preventScroll: true });
+    cargar();
+  }
+  buscar('mas-historial').addEventListener('click', async () => {
+    if (!ampliado || !cursorHistorial || cargandoHistorial) return;
+    const version = versionHistorial;
+    const periodo = dias.value;
+    const boton = buscar('mas-historial');
+    const estadoHistorial = buscar('estado-historial');
+    cargandoHistorial = true;
+    boton.disabled = true;
+    estadoHistorial.textContent = 'Cargando sesiones anteriores…';
+    try {
+      const respuesta = await Store.getMapaConexiones(periodo, cursorHistorial);
+      if (!activa() || version !== versionHistorial) return;
+      for (const s of [...datos.sesiones, ...respuesta.sesiones]) adicionales.set(String(s.id), s);
+      cargoHistorial = true;
+      cursorHistorial = respuesta.siguiente;
+      pintarArbol();
+      estadoHistorial.textContent = cursorHistorial ? 'Se agregaron más sesiones al mapa.' : 'Se cargó todo el historial disponible.';
+    } catch (error) {
+      if (activa() && version === versionHistorial) estadoHistorial.textContent = error.message || 'No se pudieron cargar más sesiones.';
+    } finally {
+      if (version === versionHistorial) { cargandoHistorial = false; boton.disabled = false; }
+    }
   });
   red.addEventListener('change', () => seleccionarRed(red.value));
   actualizar.addEventListener('click', () => cargar());
-  dias.addEventListener('change', () => cargar());
+  dias.addEventListener('change', cambiarPeriodo);
   filtro.addEventListener('change', () => pintar('rama'));
   buscar('buscar').addEventListener('input', () => pintar('rama'));
   buscar('exportar').addEventListener('click', () => {

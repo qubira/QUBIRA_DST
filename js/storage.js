@@ -67,7 +67,7 @@ export const Store = {
 
   // Sesiones
   getSessions: () => qdFetch('/api/security/sessions'),
-  getMapaConexiones: (dias) => qdFetch('/api/security/mapa-conexiones' + qs({ dias })),
+  getMapaConexiones: (dias, antes) => qdFetch('/api/security/mapa-conexiones' + qs({ dias, antes })),
   revokeSession: (id) => qdFetch(`/api/security/sessions/${id}`, { method: 'DELETE' }),
   revokeAllSessions: (userId) => qdFetch(`/api/security/sessions/by-user/${userId}`, { method: 'DELETE' }),
   getLoginHistory: (username, days) => qdFetch(`/api/security/login-history/${encodeURIComponent(username)}` + qs({ days })),
