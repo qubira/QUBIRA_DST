@@ -54,4 +54,16 @@
 .mc-registro .btn{color:#174d9d;border-color:#bfd4ef;background:#eef5ff}
 .mc-registro .btn:hover{background:#deecff}
 .mc-registro .mc-tabla-wrap{max-height:360px}
+.mc-monitor{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:10px 14px 0}
+.mc-monitor .mc-estado{flex:1;min-width:180px;min-height:auto;padding:0;margin:0;font-size:11px}
+.mc-en-vivo{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #b7e7ce;border-radius:999px;background:#eafff3;color:#07583b;font-size:11px;font-weight:700;white-space:nowrap}
+.mc-en-vivo i{width:7px;height:7px;background:currentColor;border-radius:50%}
+.mc-en-vivo-error{background:#fff5e6;border-color:#f4d3a0;color:#854409}
+.mc-cadencia{font-size:11px;color:var(--mc-muted);font-variant-numeric:tabular-nums}
+.mc-panel{box-shadow:0 3px 10px #1734520a}
+.mc-panel-cab h3{letter-spacing:-.01em}
+.mc-tabla .mc-seleccion.mc-fila-fuera{box-shadow:inset 3px 0 var(--mc-rojo);background:#ffe9ef}
+.mc-indicador.mc-color-rojo{border-color:#efcbd3}
+.mc .mc-equipo:focus-visible{outline:none}
+.mc-equipo:focus-visible .mc-orbe{outline:2px solid #195ab4;outline-offset:4px}
 @media(max-width:660px){.mc-indicadores{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:8px}.mc-registro{margin:0 8px 8px}.mc-filtros input{width:100%;min-width:0}.mc-grafo{min-width:0}.mc-equipo{font-size:10px}.mc-equipo .mc-orbe{width:32px;height:32px}.mc-equipo .mc-orbe .icon{width:17px;height:17px}}

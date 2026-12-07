@@ -4,6 +4,9 @@ import { escapeHtml as esc, icon } from './utils.js';
 const horaLima = new Intl.DateTimeFormat('es-PE', {
   timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'medium',
 });
+const relojLima = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
 const fecha = valor => valor ? horaLima.format(new Date(valor)) : '—';
 const perimetros = {
   dentro: 'Dentro del perímetro',
@@ -111,7 +114,7 @@ function grafo(sesiones, pagina, seleccionado) {
     '<path class="mc-enlace mc-trazo-' + tono(s) + '" d="M ' + centro + ' 197 C ' + centro + ' 218 ' + x + ' 188 ' + x + ' 233"/>'
   ).join('');
   const nodos = posiciones.map(({ s, x }) => `<button type="button" class="mc-nodo mc-equipo mc-color-${tono(s)}"
-    style="left:${x / 8}%" data-mc-sesion="${esc(s.id)}" aria-pressed="${String(s.id) === seleccionado}">
+    style="left:${x / 8}%" data-mc-sesion="${esc(s.id)}" title="${esc(nombreSesion(s))}" aria-pressed="${String(s.id) === seleccionado}">
     <span class="mc-orbe">${icon('monitor')}</span><strong>${esc(s.nombre || s.username)}</strong><small>${esc(s.plataforma)}</small>
   </button>`).join('');
   return `<div class="mc-grafo-scroll"><div class="mc-grafo">
@@ -196,7 +199,11 @@ export function renderMapaConexiones() {
       </div>
     </header>
     <div class="mc-indicadores" data-mc-indicadores></div>
-    <p class="mc-estado" role="status"></p>
+    <div class="mc-monitor">
+      <span class="mc-en-vivo" data-mc-vivo role="status"><i></i><span>Conectando</span></span>
+      <p class="mc-estado"></p>
+      <span class="mc-cadencia">Actualización cada 5 s</span>
+    </div>
     <div class="mc-dashboard">
       <section class="mc-panel mc-topologia">
         <header class="mc-panel-cab"><h3>Topología de conexión</h3><label>IP de salida<select data-mc-red></select></label></header>
@@ -225,23 +232,54 @@ export function renderMapaConexiones() {
   cerrarMapa = dibujarMapa.cerrar;
   let datos, sesionesRama = [], visibles = [], puntos = [];
   let seleccion = '', pagina = 0, peticion = 0, enCurso = false;
+  let firma = '', opcionesRed = '', registroAnterior = '';
   const activa = () => turno === generacion && vista.classList.contains('active');
+
+  function mostrarEstado(disponible) {
+    const badge = buscar('vivo');
+    badge.classList.toggle('mc-en-vivo-error', !disponible);
+    const texto = disponible ? 'En vivo' : 'Reconectando';
+    if (badge.lastElementChild.textContent !== texto) badge.lastElementChild.textContent = texto;
+  }
+
+  function mostrarActualizacion() {
+    estado.textContent = 'Última actualización ' + relojLima.format(new Date(datos.actualizado)) + ' · Hora de Lima'
+      + (datos.perimetro ? ' · ' + datos.perimetro : ' · Sin perímetro configurado')
+      + (datos.limitado ? ' · Se muestran hasta 1 000 sesiones.' : '');
+  }
+
+  function pintarRegistro() {
+    const html = registro(visibles, datos.actualizado);
+    if (html === registroAnterior) return;
+    const panel = buscar('registro');
+    const posicion = panel.scrollTop;
+    panel.innerHTML = html;
+    panel.scrollTop = posicion;
+    registroAnterior = html;
+  }
 
   function pintar(ajustar) {
     if (!datos) return;
+    const foco = document.activeElement;
+    const grupoFoco = ['grafo', 'tabla', 'pagina'].find(clave => buscar(clave).contains(foco));
+    const sesionFoco = foco?.dataset?.mcSesion;
+    const pasoFoco = foco?.dataset?.mcPaso;
     const sesiones = buscarSesiones(datos.sesiones, filtro.value, buscar('buscar').value);
     visibles = sesiones;
     const ramas = agrupar(sesiones);
     const anterior = red.value;
     const rama = ramas.find(([clave]) => clave === anterior) || ramas[0];
-    red.innerHTML = ramas.map(([clave, rs]) => `<option value="${esc(clave)}">${esc(rs[0].ip || 'IP sin registrar')} · ${rs.length}</option>`).join('');
+    const opciones = ramas.map(([clave, rs]) => `<option value="${esc(clave)}">${esc(rs[0].ip || 'IP sin registrar')} · ${rs.length}</option>`).join('');
+    if (opciones !== opcionesRed) { red.innerHTML = opciones; opcionesRed = opciones; }
     red.disabled = !rama;
     if (rama) red.value = rama[0];
     if (!rama || rama[0] !== anterior) { pagina = 0; seleccion = ''; ajustar = 'rama'; }
     sesionesRama = rama?.[1] || [];
     const numPaginas = Math.ceil(sesionesRama.length / porPagina);
     pagina = Math.min(pagina, Math.max(0, numPaginas - 1));
-    if (!sesionesRama.some(s => String(s.id) === seleccion)) seleccion = String(sesionesRama[pagina * porPagina]?.id || '');
+    const indiceSeleccionado = sesionesRama.findIndex(s => String(s.id) === seleccion);
+    if (indiceSeleccionado === -1) seleccion = String(sesionesRama[pagina * porPagina]?.id || '');
+    else pagina = Math.floor(indiceSeleccionado / porPagina);
     const elegida = sesionesRama.find(s => String(s.id) === seleccion);
     buscar('grafo').innerHTML = rama ? grafo(sesionesRama, pagina, seleccion) : '<p class="mc-vacio">No hay sesiones para este filtro.</p>';
     buscar('pagina').innerHTML = numPaginas > 1 ? `<button type="button" data-mc-paso="-1" ${pagina === 0 ? 'disabled' : ''}>Anterior</button><span>${pagina + 1} de ${numPaginas}</span><button type="button" data-mc-paso="1" ${pagina + 1 >= numPaginas ? 'disabled' : ''}>Siguiente</button>` : '';
@@ -257,25 +295,39 @@ export function renderMapaConexiones() {
       `<div class="mc-indicador mc-color-${color}"><span>${icon(signo)}</span><div><small>${texto}</small><strong>${n}</strong></div></div>`).join('');
     buscar('resumen').innerHTML = [[dentro, 'Dentro del perímetro', 'verde'], [fuera, 'Fuera del perímetro', 'rojo'], [desconectadas, 'Desconectadas', 'gris']].map(([n, texto, color]) => `<div><i class="mc-punto mc-color-${color}"></i><strong>${n}</strong><small>${texto}</small></div>`).join('');
     dibujarMapa(sesionesRama, seleccion, puntos, ajustar);
-    buscar('registro').innerHTML = registro(sesiones, datos.actualizado);
+    pintarRegistro();
     buscar('exportar').disabled = !sesiones.length;
-    estado.textContent = 'Hora de Lima · Actualizado ' + fecha(datos.actualizado)
-      + (datos.perimetro ? ' · ' + datos.perimetro : ' · Sin perímetro configurado')
-      + (datos.limitado ? ' · Se muestran hasta 1 000 sesiones.' : '');
+    mostrarActualizacion();
+    if (grupoFoco && !ajustar) {
+      const botones = buscar(grupoFoco).querySelectorAll('button');
+      const mismo = [...botones].find(b => sesionFoco ? b.dataset.mcSesion === sesionFoco : b.dataset.mcPaso === pasoFoco);
+      mismo?.focus({ preventScroll: true });
+    }
   }
 
-  async function cargar() {
+  async function cargar(automatica = false) {
     const actual = ++peticion;
     enCurso = true;
-    actualizar.disabled = true;
+    if (!automatica) actualizar.disabled = true;
     if (!datos) estado.textContent = 'Cargando conexiones…';
     try {
       const respuesta = await Store.getMapaConexiones(dias.value);
       if (!activa() || actual !== peticion) return;
       datos = respuesta;
-      pintar();
+      const nuevaFirma = JSON.stringify(datos.sesiones);
+      if (nuevaFirma !== firma) {
+        firma = nuevaFirma;
+        pintar();
+      } else {
+        mostrarActualizacion();
+        pintarRegistro();
+      }
+      mostrarEstado(true);
     } catch (error) {
-      if (activa() && actual === peticion) estado.textContent = error.message || 'No se pudo actualizar el mapa.';
+      if (activa() && actual === peticion) {
+        mostrarEstado(false);
+        estado.textContent = error.message || 'No se pudo actualizar el mapa.';
+      }
     } finally {
       if (actual === peticion) { enCurso = false; actualizar.disabled = false; }
     }
@@ -302,8 +354,8 @@ export function renderMapaConexiones() {
     }
   });
   red.addEventListener('change', () => { pagina = 0; seleccion = ''; pintar('rama'); });
-  actualizar.addEventListener('click', cargar);
-  dias.addEventListener('change', cargar);
+  actualizar.addEventListener('click', () => cargar());
+  dias.addEventListener('change', () => cargar());
   filtro.addEventListener('change', () => pintar('rama'));
   buscar('buscar').addEventListener('input', () => pintar('rama'));
   buscar('exportar').addEventListener('click', () => {
@@ -329,6 +381,6 @@ export function renderMapaConexiones() {
       cerrarMapa = undefined;
       return;
     }
-    if (!document.hidden && !enCurso && !vista.querySelector('.mc-dashboard').contains(document.activeElement)) cargar();
-  }, 30000);
+    if (!document.hidden && !enCurso) cargar(true);
+  }, 5000);
 }
