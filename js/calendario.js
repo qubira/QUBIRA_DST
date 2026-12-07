@@ -72,6 +72,7 @@ const WEEKDAY_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MONTH_LABELS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 export function renderCalendario() {
+  _mode = 'mine';
   const container = document.getElementById('view-calendario');
   container.innerHTML = `<div class="table-wrap"><div class="empty-state"><p>Cargando calendario…</p></div></div>`;
   load();
@@ -167,6 +168,12 @@ function renderPage() {
     <div id="cal-list" style="margin-top:16px;">${listHtml()}</div>`}
   `;
   wirePage();
+  if (_mode === 'mine') {
+    const agenda = document.getElementById('cal-list');
+    window.qbNotif?.calendario().then(cal => {
+      if (_mode === 'mine') cal.organizarAgenda(agenda, load);
+    }).catch(() => {});
+  }
 }
 
 /* En la vista semana solo se muestran las reuniones propias (ver
