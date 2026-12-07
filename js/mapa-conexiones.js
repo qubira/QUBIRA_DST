@@ -68,8 +68,7 @@ function ramasDeRed(sesiones, registradas = []) {
   return [...ramas.values()];
 }
 
-function topologiaRedes(ramas, cerradas) {
-  if (!ramas.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
+function modelarRedes(ramas) {
   const porCuenta = new Map();
   const redes = ramas.map(rama => {
     const cuentas = new Map();
@@ -82,17 +81,29 @@ function topologiaRedes(ramas, cerradas) {
     }
     return { ...rama, cuentas };
   });
+  return { redes, porCuenta };
+}
+
+function enlacesCuenta(porCuenta, id, actual) {
+  const otras = [...porCuenta.get(id)].filter(([red]) => red !== actual);
+  return otras.length ? '<div class="mc-saltos"><span>También conectada desde</span>' + otras.map(([red, ip]) =>
+    '<button type="button" data-mc-salto="' + esc(JSON.stringify([red, id])) + '">' + esc(ip) + '</button>').join('') + '</div>' : '';
+}
+
+function raizInternet(redes) {
+  return '<div class="mc-redes-raiz">' + icon('globe') + '<strong>Internet</strong><small>' + redes.length + ' ramas</small></div>';
+}
+
+function topologiaRedes({ redes, porCuenta }, cerradas) {
+  if (!redes.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
   const grupos = redes.map(rama => {
     const clave = JSON.stringify(['red', rama.clave]);
     const cuentas = [...rama.cuentas].map(([id, sesiones]) => {
       const nodo = JSON.stringify([rama.clave, id]);
-      const otras = [...porCuenta.get(id)].filter(([red]) => red !== rama.clave);
-      const enlaces = otras.length ? '<div class="mc-saltos"><span>También conectada desde</span>' + otras.map(([red, ip]) =>
-        '<button type="button" data-mc-salto="' + esc(JSON.stringify([red, id])) + '">' + esc(ip) + '</button>').join('') + '</div>' : '';
       const historial = [...sesiones].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       return '<li><details class="mc-arbol-cuenta" data-mc-nodo="' + esc(nodo) + '"' + (cerradas.has(nodo) ? '' : ' open') + '>'
         + '<summary><span>' + esc(nombreSesion(historial[0])) + '</span><small>@' + esc(historial[0].username) + ' · ' + historial.length + (historial.length === 1 ? ' sesión' : ' sesiones') + '</small></summary>'
-        + enlaces + '<ol class="mc-arbol-sesiones">' + historial.map(nodoSesion).join('') + '</ol></details></li>';
+        + enlacesCuenta(porCuenta, id, rama.clave) + '<ol class="mc-arbol-sesiones">' + historial.map(nodoSesion).join('') + '</ol></details></li>';
     }).join('');
     return '<li><details class="mc-arbol-ip" data-mc-nodo="' + esc(clave) + '"' + (cerradas.has(clave) ? '' : ' open') + '>'
       + '<summary><span>' + esc(rama.ip || 'IP sin registrar') + '</span><small>' + esc(rama.nombre || 'IP de salida observada')
@@ -100,8 +111,56 @@ function topologiaRedes(ramas, cerradas) {
       + (cuentas ? '<ul class="mc-arbol-cuentas">' + cuentas + '</ul>' : '<p class="mc-vacio">Sin sesiones para este periodo.</p>') + '</details></li>';
   }).join('');
   return '<div class="mc-arbol-scroll" tabindex="0" aria-label="Ramas de conexión"><div class="mc-arbol">'
-    + '<div class="mc-redes-raiz">' + icon('globe') + '<strong>Internet</strong><small>' + redes.length + ' ramas</small></div>'
+    + raizInternet(redes)
     + '<ul class="mc-arbol-ips">' + grupos + '</ul></div></div>';
+}
+
+const cuentasPorAnillo = 10;
+const centroRadial = { x: 280, y: 175 };
+const iconoRed = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h16v7H4zm4 4h.01m4 0h.01m4 0h.01M7 9a8 8 0 0 1 10 0m-8 2a4 4 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function posicionRadial(i, total) {
+  const angulo = total === 1 ? Math.PI / 2 : (2 * Math.PI * i / total) - Math.PI / 2 + Math.PI / total;
+  return { x: centroRadial.x + Math.cos(angulo) * 211, y: centroRadial.y + Math.sin(angulo) * 128 };
+}
+
+function diagramaRadial({ redes }, paginas, seleccion) {
+  if (!redes.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
+  return `<div class="mc-arbol-scroll mc-radial-scroll" tabindex="0" aria-label="Diagrama de las redes">
+    <div class="mc-arbol">${raizInternet(redes)}<ul class="mc-arbol-ips mc-radial-ips">${redes.map(rama => {
+      const cuentas = [...rama.cuentas];
+      const total = Math.max(1, Math.ceil(cuentas.length / cuentasPorAnillo));
+      const pagina = Math.min(paginas.get(rama.clave) || 0, total - 1);
+      const visibles = cuentas.slice(pagina * cuentasPorAnillo, (pagina + 1) * cuentasPorAnillo);
+      const nodos = visibles.map(([id, sesiones], i) => {
+        const sesion = sesiones.find(s => s.activa && s.perimetro === 'fuera') || sesiones.find(s => s.activa) || sesiones[0];
+        return { clave: JSON.stringify([rama.clave, id]), sesion, cantidad: sesiones.length, ...posicionRadial(i, visibles.length) };
+      });
+      return `<li class="mc-radial-red" data-mc-radial-red="${esc(rama.clave)}">
+        <div class="mc-radial-cab"><strong>${esc(rama.ip || 'IP sin registrar')}</strong><small>${esc(rama.nombre || (rama.registrada ? 'Red registrada' : 'IP observada'))} · ${cuentas.length} ${cuentas.length === 1 ? 'cuenta' : 'cuentas'} · ${rama.filas.length} ${rama.filas.length === 1 ? 'sesión' : 'sesiones'}</small></div>
+        <div class="mc-radial-lienzo">
+          <svg viewBox="0 0 560 365" preserveAspectRatio="none" aria-hidden="true">
+            <ellipse cx="280" cy="175" rx="211" ry="128" class="mc-radial-guia"/>
+            ${nodos.map(n => `<line x1="280" y1="175" x2="${n.x}" y2="${n.y}" class="mc-enlace mc-trazo-${tono(n.sesion)}"/>`).join('')}
+          </svg>
+          <div class="mc-radial-centro"><span>${iconoRed}</span><strong>${esc(rama.ip || 'Sin IP')}</strong><small>Salida a Internet</small></div>
+          ${nodos.map(n => `<button type="button" class="mc-radial-nodo mc-color-${tono(n.sesion)}" style="left:${n.x / 5.6}%;top:${n.y / 3.65}%" data-mc-radial-cuenta="${esc(n.clave)}" aria-pressed="${seleccion === n.clave}" title="${esc(nombreSesion(n.sesion))}">
+            <span class="mc-radial-orbe">${icon('monitor')}</span><strong>${esc(nombreSesion(n.sesion))}</strong><small>${n.cantidad} ${n.cantidad === 1 ? 'sesión' : 'sesiones'}</small></button>`).join('')}
+          ${!nodos.length ? '<p class="mc-radial-vacio">Sin sesiones para este periodo</p>' : ''}
+        </div>
+        ${total > 1 ? `<div class="mc-paginacion mc-radial-pagina"><button type="button" data-mc-radial-pagina="${esc(rama.clave)}" data-pagina="${pagina - 1}" ${pagina === 0 ? 'disabled' : ''}>Anterior</button><span>${pagina + 1} de ${total}</span><button type="button" data-mc-radial-pagina="${esc(rama.clave)}" data-pagina="${pagina + 1}" ${pagina + 1 >= total ? 'disabled' : ''}>Siguiente</button></div>` : ''}
+      </li>`;
+    }).join('')}</ul></div></div>`;
+}
+
+function detalleRadial({ redes, porCuenta }, seleccion) {
+  if (!seleccion) return '<p class="mc-vacio">Selecciona una cuenta para ver sus sesiones y otras IP.</p>';
+  const [red, id] = JSON.parse(seleccion);
+  const rama = redes.find(r => r.clave === red);
+  const sesiones = rama?.cuentas.get(id);
+  if (!sesiones?.length) return '<p class="mc-vacio">La cuenta seleccionada está fuera del filtro actual.</p>';
+  return `<div class="mc-radial-ficha"><header><strong>${esc(nombreSesion(sesiones[0]))}</strong><small>${esc(rama.ip || 'Sin IP')} · ${sesiones.length} ${sesiones.length === 1 ? 'sesión' : 'sesiones'}</small></header>
+    ${enlacesCuenta(porCuenta, id, red)}<ol class="mc-arbol-sesiones">${[...sesiones].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(nodoSesion).join('')}</ol></div>`;
 }
 
 function nodoSesion(s) {
@@ -322,7 +381,22 @@ export function renderMapaConexiones() {
       <p class="mc-estado"></p>
       <span class="mc-cadencia">Actualización cada 5 s</span>
     </div>
-    <section class="mc-panel mc-vista-redes" data-mc-vista-redes hidden><header class="mc-panel-cab"><h3>Redes, cuentas y sesiones</h3></header><div data-mc-redes></div><div class="mc-arbol-pie"><button type="button" class="btn btn-secondary" data-mc-mas-historial hidden>Cargar más sesiones</button><span data-mc-estado-historial role="status"></span></div></section>
+    <section class="mc-panel mc-vista-redes" data-mc-vista-redes hidden>
+      <header class="mc-panel-cab mc-radial-toolbar">
+        <div class="mc-radial-vistas" role="group" aria-label="Vista de topología">
+          <button type="button" data-mc-vista="radial" aria-pressed="true">Vista de red</button><button type="button" data-mc-vista="arbol" aria-pressed="false">Historial ramificado</button>
+        </div>
+        <div class="mc-radial-zoom" data-mc-radial-zoom role="group" aria-label="Zoom del diagrama">
+          <button type="button" data-mc-zoom="-1" aria-label="Alejar">−</button><button type="button" data-mc-zoom="0" aria-label="Restablecer zoom">100%</button><button type="button" data-mc-zoom="1" aria-label="Acercar">+</button>
+        </div>
+      </header>
+      <div class="mc-leyenda">
+        <span><i class="mc-punto mc-color-verde"></i>Dentro del perímetro</span><span><i class="mc-punto mc-color-rojo"></i>Fuera del perímetro</span><span><i class="mc-punto mc-color-gris"></i>Desconectado</span><span><i class="mc-punto mc-color-azul"></i>Perímetro sin verificar</span>
+      </div>
+      <nav class="mc-radial-redes" data-mc-radial-redes aria-label="Ir a una IP"></nav>
+      <div data-mc-redes></div><aside data-mc-radial-detalle></aside>
+      <div class="mc-arbol-pie"><button type="button" class="btn btn-secondary" data-mc-mas-historial hidden>Cargar más sesiones</button><span data-mc-estado-historial role="status"></span></div>
+    </section>
     <div class="mc-dashboard">
       <section class="mc-panel mc-topologia">
         <header class="mc-panel-cab"><h3>Topología de conexión</h3><div class="mc-control-topologia"><label>IP de salida<select data-mc-red></select></label><button class="btn" type="button" data-mc-ampliar aria-expanded="false" aria-controls="mc-explorador">${icon('eye')} Más detalle</button></div></header>
@@ -363,6 +437,8 @@ export function renderMapaConexiones() {
   let cargandoHistorial = false;
   let versionHistorial = 0;
   const adicionales = new Map();
+  const paginasRadiales = new Map();
+  let vistaTopologia = 'radial', seleccionRadial = '', zoomRadial = 100;
   const activa = () => turno === generacion && vista.classList.contains('active');
 
   function mostrarEstado(disponible) {
@@ -395,7 +471,15 @@ export function renderMapaConexiones() {
     const sesiones = new Map(adicionales);
     for (const s of datos.sesiones) sesiones.set(String(s.id), s);
     const filas = buscarSesiones([...sesiones.values()], filtro.value, buscar('buscar').value);
-    panel.innerHTML = topologiaRedes(ramasDeRed(filas, datos.redes_registradas), cerradas);
+    const modelo = modelarRedes(ramasDeRed(filas, datos.redes_registradas));
+    const radial = vistaTopologia === 'radial';
+    panel.innerHTML = radial ? diagramaRadial(modelo, paginasRadiales, seleccionRadial) : topologiaRedes(modelo, cerradas);
+    panel.style.setProperty('--mc-zoom', zoomRadial / 100);
+    const redesRapidas = buscar('radial-redes');
+    redesRapidas.hidden = !radial || modelo.redes.length < 2;
+    redesRapidas.innerHTML = radial ? modelo.redes.map(r => `<button type="button" data-mc-ir-red="${esc(r.clave)}">${esc(r.ip || 'Sin IP')}</button>`).join('') : '';
+    buscar('radial-detalle').hidden = !radial;
+    buscar('radial-detalle').innerHTML = radial ? detalleRadial(modelo, seleccionRadial) : '';
     if (panel.firstElementChild) panel.firstElementChild.scrollLeft = scroll;
     buscar('mas-historial').hidden = !cursorHistorial;
     buscar('mas-historial').disabled = cargandoHistorial;
@@ -542,7 +626,7 @@ export function renderMapaConexiones() {
     explorador.classList.toggle('mc-expandido', abrir);
     explorador.querySelector('.mc-titulo h2').textContent = abrir ? 'Topología de conexión' : 'Interconexión por IP';
     explorador.querySelector('.mc-titulo p').textContent = abrir
-      ? 'Abre o contrae cada rama y sigue los enlaces entre IP de una misma cuenta.'
+      ? 'Selecciona una cuenta para consultar sus sesiones y seguir sus conexiones entre redes.'
       : 'Sesiones de escritorio por IP pública observada';
     if (abrir) {
       periodoAnterior = dias.value;
@@ -578,6 +662,17 @@ export function renderMapaConexiones() {
     }
   });
   buscar('redes').addEventListener('click', e => {
+    const cuenta = e.target.closest('[data-mc-radial-cuenta]');
+    const pagina = e.target.closest('[data-mc-radial-pagina]');
+    if (cuenta) {
+      seleccionarRadial(cuenta.dataset.mcRadialCuenta);
+      return;
+    }
+    if (pagina) {
+      paginasRadiales.set(pagina.dataset.mcRadialPagina, Number(pagina.dataset.pagina));
+      pintarArbol();
+      return;
+    }
     const boton = e.target.closest('[data-mc-salto]');
     if (!boton) return;
     const destino = [...buscar('redes').querySelectorAll('.mc-arbol-cuenta')]
@@ -587,6 +682,47 @@ export function renderMapaConexiones() {
     destino.open = true;
     destino.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     destino.querySelector('summary').focus({ preventScroll: true });
+  });
+  function seleccionarRadial(clave) {
+    seleccionRadial = clave;
+    const [red, cuenta] = JSON.parse(clave);
+    const sesiones = new Map(adicionales);
+    for (const s of datos.sesiones) sesiones.set(String(s.id), s);
+    const filas = buscarSesiones([...sesiones.values()], filtro.value, buscar('buscar').value);
+    const cuentas = [...new Set(filas.filter(s => claveRed(s) === red).map(s => String(s.usuario_id ?? s.username)))];
+    const indice = cuentas.indexOf(cuenta);
+    if (indice >= 0) paginasRadiales.set(red, Math.floor(indice / cuentasPorAnillo));
+    pintarArbol();
+    const destino = [...buscar('redes').querySelectorAll('[data-mc-radial-cuenta]')].find(b => b.dataset.mcRadialCuenta === clave);
+    destino?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    destino?.focus({ preventScroll: true });
+  }
+  buscar('radial-detalle').addEventListener('click', e => {
+    const salto = e.target.closest('[data-mc-salto]');
+    if (salto) seleccionarRadial(salto.dataset.mcSalto);
+  });
+  buscar('radial-redes').addEventListener('click', e => {
+    const boton = e.target.closest('[data-mc-ir-red]');
+    if (!boton) return;
+    const destino = [...buscar('redes').querySelectorAll('[data-mc-radial-red]')].find(el => el.dataset.mcRadialRed === boton.dataset.mcIrRed);
+    destino?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+  const controlesTopologia = buscar('vista-redes').querySelector('.mc-radial-toolbar');
+  controlesTopologia.addEventListener('click', e => {
+    const modo = e.target.closest('[data-mc-vista]');
+    const zoom = e.target.closest('[data-mc-zoom]');
+    if (modo) {
+      vistaTopologia = modo.dataset.mcVista;
+      for (const b of controlesTopologia.querySelectorAll('[data-mc-vista]')) b.setAttribute('aria-pressed', String(b === modo));
+      buscar('radial-zoom').hidden = vistaTopologia !== 'radial';
+      if (datos) pintarArbol();
+    }
+    if (zoom) {
+      const paso = Number(zoom.dataset.mcZoom);
+      zoomRadial = paso ? Math.min(140, Math.max(70, zoomRadial + paso * 10)) : 100;
+      buscar('redes').style.setProperty('--mc-zoom', zoomRadial / 100);
+      controlesTopologia.querySelector('[data-mc-zoom="0"]').textContent = zoomRadial + '%';
+    }
   });
   function cambiarPeriodo() {
     versionHistorial++;

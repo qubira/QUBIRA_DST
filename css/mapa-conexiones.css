@@ -121,6 +121,39 @@
 .mc-arbol-sesion dd{margin:0}.mc-arbol-sesion dt,.mc-arbol-sesion small{color:#526984;font-size:11px}
 .mc-arbol-pie{display:flex;align-items:center;gap:10px;padding:0 14px;color:#526984;font-size:12px}
 .mc-arbol-pie:has(button:not([hidden])),.mc-arbol-pie:has(span:not(:empty)){padding-block:9px;border-top:1px solid var(--mc-borde)}
+.mc-radial-toolbar,.mc-radial-vistas,.mc-radial-zoom{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.mc-radial-vistas,.mc-radial-zoom{padding:3px;background:#eaf1fa;border:1px solid #d5e3f3;border-radius:9px}
+.mc-radial-toolbar button{border:0;border-radius:6px;padding:6px 9px;background:#fff;color:#24476f;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.mc-radial-vistas button[aria-pressed="true"]{background:#155fc7;color:#fff}
+.mc-radial-scroll{background:radial-gradient(circle,#dce8f7 1px,transparent 1px) #f7fbff;background-size:18px 18px}
+.mc-radial-ips>li{width:calc(560px * var(--mc-zoom,1))}
+.mc-radial-red{border:1px solid #c9dcf1;border-radius:13px;background:#ffffffd9;box-shadow:0 4px 14px #29476b10}
+.mc-radial-cab{border-bottom:1px solid #e0eaf5;padding:8px 12px;background:#edf5ff;border-radius:12px 12px 0 0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.mc-radial-cab strong{font-size:13px;color:#174d9d;overflow-wrap:anywhere}.mc-radial-cab small{color:#526984;font-size:11px}
+.mc-radial-lienzo{position:relative;height:calc(365px * var(--mc-zoom,1));background:radial-gradient(ellipse at center,#eaf4fe 0,transparent 72%)}
+.mc-radial-lienzo>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mc-radial-guia{fill:#eef7ff66;stroke:#8cbef8;stroke-width:1.4;stroke-dasharray:4 5;vector-effect:non-scaling-stroke}
+.mc-radial-centro,.mc-radial-nodo{display:grid;justify-items:center;gap:3px;position:absolute;color:#193756;line-height:1.22;text-align:center}
+.mc-radial-centro{left:50%;top:47.945%;transform:translate(-50%,-32px);font-size:12px;pointer-events:none}
+.mc-radial-centro>span{display:grid;place-items:center;width:64px;height:64px;border:2px solid #3784db;border-radius:50%;background:#e0efff;color:#175caa;box-shadow:0 0 0 5px #e9f2fe}
+.mc-radial-centro svg{width:32px;height:32px}
+.mc-radial-centro strong,.mc-radial-centro small,.mc-radial-nodo strong,.mc-radial-nodo small{background:#f8fbffe8;border-radius:4px;padding:0 2px}
+.mc-radial-centro small,.mc-radial-nodo small{font-size:10px;color:#526984}
+.mc-radial-nodo{width:95px;padding:0;transform:translate(-50%,-20px);border:0;background:transparent;font:inherit;font-size:11px;cursor:pointer}
+.mc-radial-nodo strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-radial-orbe{display:grid;place-items:center;width:40px;height:40px;border:2px solid var(--mc-color);border-radius:50%;background:#fff;color:var(--mc-color);box-shadow:0 1px 5px #284c7520}
+.mc-radial-orbe .icon{width:20px;height:20px}
+.mc-radial-nodo[aria-pressed="true"] .mc-radial-orbe,.mc-radial-nodo:hover .mc-radial-orbe{outline:2px solid var(--mc-color);outline-offset:3px}
+.mc-radial-vacio{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#526984;font-size:12px}
+.mc-radial-pagina{padding:6px 8px;border-top:1px solid #e0eaf5}
+.mc-radial-ficha{margin:10px 14px;padding:10px 12px;border:1px solid #d4e3f3;border-radius:9px;background:#f9fcff}
+.mc-radial-ficha header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mc-radial-ficha header small{color:#526984}
+.mc-radial-ficha ol{list-style:none}
+.mc-radial-redes{display:flex;gap:6px;overflow:auto;padding:0 12px 9px}
+.mc-radial-redes button{flex:none;padding:4px 8px;border:1px solid #c7dbf3;border-radius:999px;background:#f1f7ff;color:#174d9d;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.mc-radial-redes button:hover{background:#dfeeff}
 @media(max-width:660px){.mc-arbol-scroll{padding:12px}.mc-arbol-ips>li{width:245px}}
+@media(max-width:660px){.mc-radial-ips>li{width:calc(480px * var(--mc-zoom,1))}}
 @media(max-width:660px){.mc-expandido{inset:4px}.mc-expandido .mc-toolbar{position:static}.mc-vista-redes{margin-inline:8px}}
 @media(max-width:660px){.mc-indicadores{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:8px}.mc-registro{margin:0 8px 8px}.mc-filtros input{width:100%;min-width:0}.mc-grafo{min-width:0}.mc-equipo{font-size:10px}.mc-equipo .mc-orbe{width:32px;height:32px}.mc-equipo .mc-orbe .icon{width:17px;height:17px}}
