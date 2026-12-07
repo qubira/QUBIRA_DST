@@ -124,6 +124,22 @@ function posicionRadial(i, total) {
   return { x: centroRadial.x + Math.cos(angulo) * 211, y: centroRadial.y + Math.sin(angulo) * 128 };
 }
 
+function lienzoRadial(ip, nodos, seleccion, atributo) {
+  return `<div class="mc-radial-lienzo">
+    <svg viewBox="0 0 560 365" preserveAspectRatio="none" aria-hidden="true">
+      <ellipse cx="280" cy="175" rx="211" ry="128" class="mc-radial-guia"/>
+      <path d="M280 0V175" class="mc-enlace mc-trazo-azul mc-radial-internet-line"/>
+      ${nodos.map(n => `<line x1="280" y1="175" x2="${n.x}" y2="${n.y}" class="mc-enlace mc-trazo-${tono(n.sesion)}"/>`).join('')}
+    </svg>
+    <div class="mc-radial-centro"><span>${iconoRed}</span><strong>${esc(ip || 'Sin IP')}</strong><small>Salida a Internet</small></div>
+    ${nodos.map(n => `<button type="button" class="mc-radial-nodo mc-color-${tono(n.sesion)}" style="left:${n.x / 5.6}%;top:${n.y / 3.65}%"
+      ${atributo}="${esc(n.clave)}" aria-pressed="${seleccion === n.clave}" title="${esc(nombreSesion(n.sesion))}"
+      aria-label="${esc(nombreSesion(n.sesion))} · ${esc(n.etiqueta)} · ${n.sesion.activa ? 'Conectado' : 'Desconectado'} · ${esc(perimetros[n.sesion.perimetro])}">
+      <span class="mc-radial-orbe">${icon('monitor')}</span><strong>${esc(nombreSesion(n.sesion))}</strong><small>${esc(n.etiqueta)}</small></button>`).join('')}
+    ${!nodos.length ? '<p class="mc-radial-vacio">Sin sesiones para este periodo</p>' : ''}
+  </div>`;
+}
+
 function diagramaRadial({ redes }, paginas, seleccion) {
   if (!redes.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
   return `<div class="mc-arbol-scroll mc-radial-scroll" tabindex="0" aria-label="Diagrama de las redes">
@@ -134,20 +150,11 @@ function diagramaRadial({ redes }, paginas, seleccion) {
       const visibles = cuentas.slice(pagina * cuentasPorAnillo, (pagina + 1) * cuentasPorAnillo);
       const nodos = visibles.map(([id, sesiones], i) => {
         const sesion = sesiones.find(s => s.activa && s.perimetro === 'fuera') || sesiones.find(s => s.activa) || sesiones[0];
-        return { clave: JSON.stringify([rama.clave, id]), sesion, cantidad: sesiones.length, ...posicionRadial(i, visibles.length) };
+        return { clave: JSON.stringify([rama.clave, id]), sesion, etiqueta: sesiones.length + (sesiones.length === 1 ? ' sesión' : ' sesiones'), ...posicionRadial(i, visibles.length) };
       });
       return `<li class="mc-radial-red" data-mc-radial-red="${esc(rama.clave)}">
         <div class="mc-radial-cab"><strong>${esc(rama.ip || 'IP sin registrar')}</strong><small>${esc(rama.nombre || (rama.registrada ? 'Red registrada' : 'IP observada'))} · ${cuentas.length} ${cuentas.length === 1 ? 'cuenta' : 'cuentas'} · ${rama.filas.length} ${rama.filas.length === 1 ? 'sesión' : 'sesiones'}</small></div>
-        <div class="mc-radial-lienzo">
-          <svg viewBox="0 0 560 365" preserveAspectRatio="none" aria-hidden="true">
-            <ellipse cx="280" cy="175" rx="211" ry="128" class="mc-radial-guia"/>
-            ${nodos.map(n => `<line x1="280" y1="175" x2="${n.x}" y2="${n.y}" class="mc-enlace mc-trazo-${tono(n.sesion)}"/>`).join('')}
-          </svg>
-          <div class="mc-radial-centro"><span>${iconoRed}</span><strong>${esc(rama.ip || 'Sin IP')}</strong><small>Salida a Internet</small></div>
-          ${nodos.map(n => `<button type="button" class="mc-radial-nodo mc-color-${tono(n.sesion)}" style="left:${n.x / 5.6}%;top:${n.y / 3.65}%" data-mc-radial-cuenta="${esc(n.clave)}" aria-pressed="${seleccion === n.clave}" title="${esc(nombreSesion(n.sesion))}">
-            <span class="mc-radial-orbe">${icon('monitor')}</span><strong>${esc(nombreSesion(n.sesion))}</strong><small>${n.cantidad} ${n.cantidad === 1 ? 'sesión' : 'sesiones'}</small></button>`).join('')}
-          ${!nodos.length ? '<p class="mc-radial-vacio">Sin sesiones para este periodo</p>' : ''}
-        </div>
+        ${lienzoRadial(rama.ip, nodos, seleccion, 'data-mc-radial-cuenta')}
         ${total > 1 ? `<div class="mc-paginacion mc-radial-pagina"><button type="button" data-mc-radial-pagina="${esc(rama.clave)}" data-pagina="${pagina - 1}" ${pagina === 0 ? 'disabled' : ''}>Anterior</button><span>${pagina + 1} de ${total}</span><button type="button" data-mc-radial-pagina="${esc(rama.clave)}" data-pagina="${pagina + 1}" ${pagina + 1 >= total ? 'disabled' : ''}>Siguiente</button></div>` : ''}
       </li>`;
     }).join('')}</ul></div></div>`;
@@ -284,21 +291,13 @@ function tono(s) {
 
 function grafo(sesiones, pagina, seleccionado) {
   const equipos = sesiones.slice(pagina * porPagina, (pagina + 1) * porPagina);
-  const centro = 400;
-  const posiciones = equipos.map((s, i) => ({ s, x: (i + 1) * 800 / (equipos.length + 1) }));
-  const conexiones = posiciones.map(({ s, x }) =>
-    '<path class="mc-enlace mc-trazo-' + tono(s) + '" d="M ' + centro + ' 197 C ' + centro + ' 218 ' + x + ' 188 ' + x + ' 233"/>'
-  ).join('');
-  const nodos = posiciones.map(({ s, x }) => `<button type="button" class="mc-nodo mc-equipo mc-color-${tono(s)}"
-    style="left:${x / 8}%" data-mc-sesion="${esc(s.id)}" title="${esc(nombreSesion(s))}" aria-pressed="${String(s.id) === seleccionado}">
-    <span class="mc-orbe">${icon('monitor')}</span><strong>${esc(s.nombre || s.username)}</strong><small>${esc(s.plataforma)}</small>
-  </button>`).join('');
-  return `<div class="mc-grafo-scroll"><div class="mc-grafo">
-    <svg viewBox="0 0 800 310" preserveAspectRatio="none" aria-hidden="true"><path class="mc-enlace mc-trazo-azul" d="M400 84V114 M400 184V197"/>${conexiones}</svg>
-    <div class="mc-nodo mc-internet mc-color-azul"><span class="mc-orbe">${icon('globe')}</span><strong>Internet</strong></div>
-    <div class="mc-nodo mc-salida mc-color-azul"><span class="mc-orbe">${icon('globe')}</span><strong>${esc(sesiones[0].ip || 'IP sin registrar')}</strong><small>${esc(sesiones[0].red || 'IP de salida observada')}</small></div>
-    ${nodos}
-  </div></div>`;
+  const nodos = equipos.map((sesion, i) => ({
+    clave: String(sesion.id), sesion, etiqueta: sesion.plataforma || 'Equipo', ...posicionRadial(i, equipos.length),
+  }));
+  return `<div class="mc-radial-principal">
+    <div class="mc-redes-raiz">${icon('globe')}<strong>Internet</strong></div>
+    ${lienzoRadial(sesiones[0].ip, nodos, seleccionado, 'data-mc-sesion')}
+  </div>`;
 }
 
 function tabla(sesiones, seleccionado) {

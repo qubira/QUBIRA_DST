@@ -10,7 +10,7 @@ import { renderVisitas } from './visitas.js';
 import { renderUsuarios } from './usuarios.js?v=2';
 import { renderPermisos } from './permisos.js';
 import { renderSesiones } from './sesiones.js';
-import { renderMapaConexiones } from './mapa-conexiones.js?v=9';
+import { renderMapaConexiones } from './mapa-conexiones.js?v=10';
 import { renderBloqueos2fa } from './bloqueos2fa.js';
 import { renderGeolocalizacion } from './geolocalizacion.js?v=20261205a';
 import { renderIp } from './ip.js';
