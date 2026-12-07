@@ -128,6 +128,8 @@ function renderPage() {
   const c = document.getElementById('view-calendario');
   if (!c) return;
 
+  const panel = _mode === 'mine' ? c.querySelector('.qc-agenda-pend') : null;
+  const previo = panel ? { panel, posicion: panel.scrollTop } : null;
   c.innerHTML = `
     <div style="position:sticky;top:0;z-index:30;background:var(--bg,#f6f7f9);padding-top:4px;padding-bottom:10px;margin:0 -2px;">
       <div class="toolbar">
@@ -170,7 +172,8 @@ function renderPage() {
   wirePage();
   if (_mode === 'mine') {
     const agenda = document.getElementById('cal-list');
-    window.qbNotif?.calendario().then(cal => {
+    if (window.qbCalendario) window.qbCalendario.organizarAgenda(agenda, load, previo);
+    else window.qbNotif?.calendario().then(cal => {
       if (_mode === 'mine') cal.organizarAgenda(agenda, load);
     }).catch(() => {});
   }

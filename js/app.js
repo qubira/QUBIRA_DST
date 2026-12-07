@@ -1,6 +1,6 @@
 import { Store } from './storage.js';
 import { renderDashboard } from './dashboard.js';
-import { renderCalendario } from './calendario.js?v=2';
+import { renderCalendario } from './calendario.js?v=3';
 import { renderJerarquia } from './jerarquia.js';
 import { renderPendientes } from './pendientes.js';
 import { renderFlujo } from './flujo.js';
