@@ -59,7 +59,43 @@ function tarjeta(s) {
 
 
 const porPagina = 6;
-const tonos = { verde: '#35d59a', rojo: '#ff637a', gris: '#a2b5ce', azul: '#62b5fc' };
+const tonos = { verde: '#087e59', rojo: '#ca2646', gris: '#617491', azul: '#2469d1' };
+
+function nombreSesion(s) {
+  return [s.nombre, s.apellidos].filter(Boolean).join(' ') || s.username;
+}
+
+function buscarSesiones(sesiones, filtro, texto) {
+  const normalizar = valor => String(valor ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const palabras = normalizar(texto).trim().split(/\s+/).filter(Boolean);
+  return sesiones.filter(s => {
+    const coincideEstado = filtro === 'todas' || (filtro === 'activas' && s.activa)
+      || (filtro === 'cerradas' && !s.activa) || (filtro === 'fuera' && s.perimetro === 'fuera');
+    const contenido = normalizar([nombreSesion(s), s.username, s.ip, s.red, s.plataforma, s.modulo, s.ubicacion?.direccion].join(' '));
+    return coincideEstado && palabras.every(palabra => contenido.includes(palabra));
+  });
+}
+
+function duracion(s, corte) {
+  const minutos = Math.floor((new Date(s.fin || corte) - new Date(s.created_at)) / 60000);
+  if (!Number.isFinite(minutos) || minutos < 0) return '—';
+  const horas = Math.floor(minutos / 60);
+  return horas ? horas + ' h ' + minutos % 60 + ' min' : minutos + ' min';
+}
+
+function csvSesiones(sesiones, corte) {
+  const celda = valor => {
+    const texto = String(valor ?? '');
+    const seguro = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(texto) ? "'" + texto : texto;
+    return '"' + seguro.replaceAll('"', '""') + '"';
+  };
+  return [
+    ['Usuario', 'Cuenta', 'IP', 'Equipo', 'Inicio (Lima)', 'Fin (Lima)', 'Duración', 'Estado', 'Perímetro', 'Ubicación registrada'],
+    ...sesiones.map(s => [nombreSesion(s), s.username, s.ip, s.plataforma, fecha(s.created_at), s.fin ? fecha(s.fin) : '',
+      duracion(s, corte), s.activa ? 'Conectado' : 'Desconectado', perimetros[s.perimetro],
+      s.ubicacion ? s.ubicacion.direccion || s.ubicacion.lat + ', ' + s.ubicacion.lng : '']),
+  ].map(fila => fila.map(celda).join(',')).join('\r\n');
+}
 
 function tono(s) {
   if (s.perimetro === 'fuera') return 'rojo';
@@ -72,14 +108,14 @@ function grafo(sesiones, pagina, seleccionado) {
   const centro = 400;
   const posiciones = equipos.map((s, i) => ({ s, x: (i + 1) * 800 / (equipos.length + 1) }));
   const conexiones = posiciones.map(({ s, x }) =>
-    '<path class="mc-enlace mc-trazo-' + tono(s) + '" d="M ' + centro + ' 156 C ' + centro + ' 209 ' + x + ' 178 ' + x + ' 233"/>'
+    '<path class="mc-enlace mc-trazo-' + tono(s) + '" d="M ' + centro + ' 197 C ' + centro + ' 218 ' + x + ' 188 ' + x + ' 233"/>'
   ).join('');
   const nodos = posiciones.map(({ s, x }) => `<button type="button" class="mc-nodo mc-equipo mc-color-${tono(s)}"
     style="left:${x / 8}%" data-mc-sesion="${esc(s.id)}" aria-pressed="${String(s.id) === seleccionado}">
     <span class="mc-orbe">${icon('monitor')}</span><strong>${esc(s.nombre || s.username)}</strong><small>${esc(s.plataforma)}</small>
   </button>`).join('');
   return `<div class="mc-grafo-scroll"><div class="mc-grafo">
-    <svg viewBox="0 0 800 310" preserveAspectRatio="none" aria-hidden="true"><path class="mc-enlace mc-trazo-azul" d="M400 66V114"/>${conexiones}</svg>
+    <svg viewBox="0 0 800 310" preserveAspectRatio="none" aria-hidden="true"><path class="mc-enlace mc-trazo-azul" d="M400 84V114 M400 184V197"/>${conexiones}</svg>
     <div class="mc-nodo mc-internet mc-color-azul"><span class="mc-orbe">${icon('globe')}</span><strong>Internet</strong></div>
     <div class="mc-nodo mc-salida mc-color-azul"><span class="mc-orbe">${icon('globe')}</span><strong>${esc(sesiones[0].ip || 'IP sin registrar')}</strong><small>${esc(sesiones[0].red || 'IP de salida observada')}</small></div>
     ${nodos}
@@ -87,12 +123,20 @@ function grafo(sesiones, pagina, seleccionado) {
 }
 
 function tabla(sesiones, seleccionado) {
-  return `<table class="mc-tabla"><thead><tr><th>Usuario / equipo</th><th>Inicio</th><th>Fin</th><th>Estado</th></tr></thead><tbody>
+  return `<table class="mc-tabla"><thead><tr><th>Usuario / equipo</th><th>Inicio</th><th>Fin</th><th>Estado y ubicación</th></tr></thead><tbody>
   ${sesiones.map(s => `<tr class="${String(s.id) === seleccionado ? 'mc-seleccion' : ''} ${s.perimetro === 'fuera' ? 'mc-fila-fuera' : ''}">
     <th scope="row"><button type="button" data-mc-sesion="${esc(s.id)}" aria-pressed="${String(s.id) === seleccionado}">${esc([s.nombre, s.apellidos].filter(Boolean).join(' ') || s.username)}</button><small>${esc(s.plataforma)}</small></th>
     <td>${fecha(s.created_at)}</td><td>${s.fin ? fecha(s.fin) : '—'}</td>
-    <td><span class="mc-punto mc-color-${tono(s)}"></span>${s.activa ? 'Conectado' : 'Desconectado'}<small>${esc(perimetros[s.perimetro])}</small></td>
+    <td><span class="mc-punto mc-color-${tono(s)}"></span>${s.activa ? 'Conectado' : 'Desconectado'}<small>${esc(perimetros[s.perimetro])}</small>${s.ubicacion?.direccion ? `<small>${esc(s.ubicacion.direccion)}</small>` : ''}</td>
   </tr>`).join('')}</tbody></table>`;
+}
+
+function registro(sesiones, corte) {
+  if (!sesiones.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
+  const recientes = [...sesiones].sort((a, b) => new Date(b.fin || b.created_at) - new Date(a.fin || a.created_at)).slice(0, 12);
+  return `<table class="mc-tabla"><thead><tr><th>Último evento</th><th>Usuario</th><th>IP de salida</th><th>Estado</th><th>Duración</th></tr></thead><tbody>
+    ${recientes.map(s => `<tr class="${s.perimetro === 'fuera' ? 'mc-fila-fuera' : ''}"><td>${fecha(s.fin || s.created_at)}<small>${s.fin ? 'Fin de sesión' : 'Inicio de sesión'}</small></td><th scope="row">${esc(nombreSesion(s))}<small>${esc(s.plataforma)}</small></th><td>${esc(s.ip || 'Sin IP')}</td><td><span class="mc-punto mc-color-${tono(s)}"></span>${s.activa ? 'Conectado' : 'Desconectado'}</td><td>${duracion(s, corte)}</td></tr>`).join('')}
+  </tbody></table>`;
 }
 
 function mapaGeo(contenedor, vacio) {
@@ -102,12 +146,8 @@ function mapaGeo(contenedor, vacio) {
     return () => {};
   }
   const mapa = L.map(contenedor, { scrollWheelZoom: false }).setView([-12.06, -77.04], 6);
-  const servidor = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-  L.tileLayer(servidor + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-    attribution: 'Esri Dark Canvas', maxNativeZoom: 16, maxZoom: 19,
-  }).addTo(mapa);
-  L.tileLayer(servidor + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-    maxNativeZoom: 16, maxZoom: 19,
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 19,
   }).addTo(mapa);
   const marcas = L.layerGroup().addTo(mapa);
   const dibujar = (sesiones, seleccionado, puntos, ajustar) => {
@@ -149,11 +189,13 @@ export function renderMapaConexiones() {
     <header class="mc-toolbar">
       <div class="mc-titulo">${icon('globe')}<div><h2>Interconexión por IP</h2><p>Sesiones de escritorio por IP pública observada</p></div></div>
       <div class="mc-filtros">
+        <label>Buscar<input type="search" data-mc-buscar placeholder="Usuario, equipo o IP"></label>
         <label>Sesiones cerradas<select data-mc-dias><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 días</option></select></label>
-        <label>Mostrar<select data-mc-filtro><option value="todas">Todas</option><option value="activas">Conectadas</option><option value="fuera">Fuera del perímetro</option></select></label>
+        <label>Mostrar<select data-mc-filtro><option value="todas">Todas</option><option value="activas">Conectadas</option><option value="cerradas">Desconectadas</option><option value="fuera">Fuera del perímetro</option></select></label>
         <button class="btn" type="button" data-mc-actualizar>Actualizar</button>
       </div>
     </header>
+    <div class="mc-indicadores" data-mc-indicadores></div>
     <p class="mc-estado" role="status"></p>
     <div class="mc-dashboard">
       <section class="mc-panel mc-topologia">
@@ -174,20 +216,21 @@ export function renderMapaConexiones() {
         <section class="mc-panel"><header class="mc-panel-cab"><h3>Resumen del filtro</h3></header><div class="mc-resumen" data-mc-resumen></div></section>
       </div>
     </div>
+    <section class="mc-panel mc-registro"><header class="mc-panel-cab"><h3>Registro reciente de conexiones</h3><button type="button" class="btn" data-mc-exportar disabled>Exportar CSV</button></header><div class="mc-tabla-wrap" data-mc-registro></div></section>
   </div>`;
   const buscar = clave => vista.querySelector('[data-mc-' + clave + ']');
   const dias = buscar('dias'), filtro = buscar('filtro'), red = buscar('red'), actualizar = buscar('actualizar');
   const estado = vista.querySelector('.mc-estado');
   const dibujarMapa = mapaGeo(buscar('mapa'), buscar('gps'));
   cerrarMapa = dibujarMapa.cerrar;
-  let datos, sesionesRama = [], puntos = [];
+  let datos, sesionesRama = [], visibles = [], puntos = [];
   let seleccion = '', pagina = 0, peticion = 0, enCurso = false;
   const activa = () => turno === generacion && vista.classList.contains('active');
 
   function pintar(ajustar) {
     if (!datos) return;
-    const sesiones = datos.sesiones.filter(s => filtro.value === 'todas'
-      || (filtro.value === 'activas' ? s.activa : s.perimetro === 'fuera'));
+    const sesiones = buscarSesiones(datos.sesiones, filtro.value, buscar('buscar').value);
+    visibles = sesiones;
     const ramas = agrupar(sesiones);
     const anterior = red.value;
     const rama = ramas.find(([clave]) => clave === anterior) || ramas[0];
@@ -210,8 +253,12 @@ export function renderMapaConexiones() {
     const dentro = sesiones.filter(s => s.perimetro === 'dentro').length;
     const fuera = sesiones.filter(s => s.perimetro === 'fuera').length;
     const desconectadas = sesiones.filter(s => !s.activa).length;
+    buscar('indicadores').innerHTML = [[sesiones.length, 'Sesiones', 'azul', 'monitor'], [sesiones.length - desconectadas, 'Conectadas', 'verde', 'globe'], [desconectadas, 'Desconectadas', 'gris', 'clock'], [fuera, 'Fuera del perímetro', 'rojo', 'map-pin']].map(([n, texto, color, signo]) =>
+      `<div class="mc-indicador mc-color-${color}"><span>${icon(signo)}</span><div><small>${texto}</small><strong>${n}</strong></div></div>`).join('');
     buscar('resumen').innerHTML = [[dentro, 'Dentro del perímetro', 'verde'], [fuera, 'Fuera del perímetro', 'rojo'], [desconectadas, 'Desconectadas', 'gris']].map(([n, texto, color]) => `<div><i class="mc-punto mc-color-${color}"></i><strong>${n}</strong><small>${texto}</small></div>`).join('');
     dibujarMapa(sesionesRama, seleccion, puntos, ajustar);
+    buscar('registro').innerHTML = registro(sesiones, datos.actualizado);
+    buscar('exportar').disabled = !sesiones.length;
     estado.textContent = 'Hora de Lima · Actualizado ' + fecha(datos.actualizado)
       + (datos.perimetro ? ' · ' + datos.perimetro : ' · Sin perímetro configurado')
       + (datos.limitado ? ' · Se muestran hasta 1 000 sesiones.' : '');
@@ -258,6 +305,16 @@ export function renderMapaConexiones() {
   actualizar.addEventListener('click', cargar);
   dias.addEventListener('change', cargar);
   filtro.addEventListener('change', () => pintar('rama'));
+  buscar('buscar').addEventListener('input', () => pintar('rama'));
+  buscar('exportar').addEventListener('click', () => {
+    if (!visibles.length) return;
+    const href = URL.createObjectURL(new Blob(['\uFEFF', csvSesiones(visibles, datos.actualizado)], { type: 'text/csv;charset=utf-8' }));
+    const enlace = document.createElement('a');
+    enlace.href = href;
+    enlace.download = 'conexiones-dst.csv';
+    enlace.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  });
   cargar();
   Store.getGeofence().then(geo => {
     if (!activa() || !Array.isArray(geo?.points)) return;
