@@ -66,4 +66,7 @@
 .mc-indicador.mc-color-rojo{border-color:#efcbd3}
 .mc .mc-equipo:focus-visible{outline:none}
 .mc-equipo:focus-visible .mc-orbe{outline:2px solid #195ab4;outline-offset:4px}
+.mc-acciones{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--mc-borde)}
+.mc-acciones .btn{font-size:12px}
+.mc-suspendida{background:#ffe5eb;color:#921d37}
 @media(max-width:660px){.mc-indicadores{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:8px}.mc-registro{margin:0 8px 8px}.mc-filtros input{width:100%;min-width:0}.mc-grafo{min-width:0}.mc-equipo{font-size:10px}.mc-equipo .mc-orbe{width:32px;height:32px}.mc-equipo .mc-orbe .icon{width:17px;height:17px}}

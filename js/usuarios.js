@@ -101,11 +101,11 @@ function suspend(userId) {
     title: 'Suspender cuenta',
     size: 'sm',
     bodyHtml: `
-      <p style="margin:0 0 12px;color:var(--text-muted);font-size:13.5px;">La persona no podrá iniciar sesión hasta que reactives la cuenta.</p>
+      <p style="margin:0 0 12px;color:var(--text-muted);font-size:13.5px;">Se cerrarán las sesiones abiertas y la persona no podrá iniciar sesión hasta que reactives la cuenta.</p>
       <form id="suspend-form">
         <div class="field">
           <label>Motivo *</label>
-          <input type="text" name="motivo" required placeholder="Ej. solicitud del área, incidente de seguridad...">
+          <input type="text" name="motivo" maxlength="500" required placeholder="Ej. solicitud del área, incidente de seguridad...">
         </div>
       </form>
     `,

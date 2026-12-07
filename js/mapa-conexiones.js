@@ -1,5 +1,6 @@
 import { Store } from './storage.js';
 import { escapeHtml as esc, icon } from './utils.js';
+import { closeModal, confirmDialog, openModal, toast } from './ui.js';
 
 const horaLima = new Intl.DateTimeFormat('es-PE', {
   timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'medium',
@@ -17,6 +18,7 @@ const perimetros = {
 const cierres = {
   user_closed: 'Cierre de sesión',
   admin_closed: 'Cierre administrativo',
+  account_suspended: 'Cuenta suspendida',
   replaced: 'Reemplazada por otro acceso',
   idle: 'Inactividad',
   network_disabled: 'Red deshabilitada',
@@ -46,6 +48,8 @@ function tarjeta(s) {
     <div class="mc-sesion-cab">
       ${icon('monitor')}
       <div><strong>${esc(nombre)}</strong><small>@${esc(s.username)} · ${esc(s.plataforma)}${s.modulo ? ' · ' + esc(s.modulo) : ''}</small></div>
+      ${s.sesion_actual ? '<span class="mc-insignia mc-activa">Sesión actual</span>' : ''}
+      ${s.suspendida_en ? '<span class="mc-insignia mc-suspendida">Cuenta suspendida</span>' : ''}
       <span class="mc-insignia ${s.activa ? 'mc-activa' : ''}">${s.activa ? 'Conectado' : 'Desconectado'}</span>
     </div>
     <dl>
@@ -57,7 +61,43 @@ function tarjeta(s) {
       <strong>${esc(perimetros[s.perimetro])}</strong>
       ${ubicacion ? `<small>${ubicacion.direccion ? esc(ubicacion.direccion) + ' · ' : ''}${esc(coordenadas)}${ubicacion.precision != null ? ' · ±' + Math.round(ubicacion.precision) + ' m' : ''}</small><a href="${esc(mapa)}" target="_blank" rel="noopener noreferrer">Ver en el mapa</a>` : ''}
     </div>
+    ${(s.activa && s.sesion_actual === false) || (s.cuenta_propia === false && s.usuario_id && !s.suspendida_en) ? `<div class="mc-acciones">
+      ${s.activa && s.sesion_actual === false ? '<button type="button" class="btn btn-secondary" data-mc-cerrar-sesion>Cerrar sesión</button>' : ''}
+      ${s.cuenta_propia === false && s.usuario_id && !s.suspendida_en ? '<button type="button" class="btn btn-danger" data-mc-suspender>Suspender cuenta</button>' : ''}
+    </div>` : ''}
   </article>`;
+}
+
+function abrirSuspension(sesion, alConfirmar) {
+  const modal = openModal({
+    title: 'Suspender cuenta',
+    size: 'sm',
+    bodyHtml: `<p>Se cerrarán las sesiones abiertas de <strong>${esc(nombreSesion(sesion))}</strong>. La cuenta quedará bloqueada hasta que se reactive desde Usuarios.</p>
+      <form id="mc-suspender-form"><div class="field"><label for="mc-suspender-motivo">Motivo de la suspensión</label>
+      <textarea id="mc-suspender-motivo" name="motivo" rows="3" maxlength="500" required></textarea></div><p role="alert" data-mc-error></p></form>`,
+    footerHtml: '<button type="button" class="btn btn-secondary" data-close>Cancelar</button><button type="submit" class="btn btn-danger" form="mc-suspender-form">Suspender cuenta</button>',
+  });
+  const form = modal.querySelector('form');
+  const motivo = form.elements.motivo;
+  const error = modal.querySelector('[data-mc-error]');
+  const boton = modal.querySelector('[type="submit"]');
+  motivo.focus();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (boton.disabled) return;
+    const texto = motivo.value.trim();
+    if (!texto) { error.textContent = 'Indica el motivo de la suspensión.'; motivo.focus(); return; }
+    boton.disabled = true;
+    error.textContent = '';
+    try {
+      const resultado = await Store.suspendUser(sesion.usuario_id, texto);
+      if (modal.isConnected) closeModal();
+      alConfirmar(resultado);
+    } catch (err) {
+      if (modal.isConnected) error.textContent = err.message || 'No se pudo suspender la cuenta.';
+      else toast(esc(err.message || 'No se pudo suspender la cuenta.'), 'error');
+    } finally { boton.disabled = false; }
+  });
 }
 
 
@@ -233,6 +273,7 @@ export function renderMapaConexiones() {
   let datos, sesionesRama = [], visibles = [], puntos = [];
   let seleccion = '', pagina = 0, peticion = 0, enCurso = false;
   let firma = '', opcionesRed = '', registroAnterior = '';
+  let cerrando = false;
   const activa = () => turno === generacion && vista.classList.contains('active');
 
   function mostrarEstado(disponible) {
@@ -352,6 +393,33 @@ export function renderMapaConexiones() {
       pintar();
       buscar('grafo').querySelector('[data-mc-sesion]')?.focus({ preventScroll: true });
     }
+  });
+  buscar('detalle').addEventListener('click', async e => {
+    const accion = e.target.closest('[data-mc-cerrar-sesion],[data-mc-suspender]');
+    if (!accion || cerrando) return;
+    const sesion = sesionesRama.find(s => String(s.id) === seleccion);
+    if (!sesion) return;
+    if (accion.hasAttribute('data-mc-suspender')) {
+      if (sesion.cuenta_propia !== false || !sesion.usuario_id || sesion.suspendida_en) return;
+      abrirSuspension(sesion, resultado => {
+        toast('Cuenta suspendida. Sesiones cerradas: ' + (Number(resultado.cerradas) || 0) + '.', 'success');
+        if (activa()) cargar();
+      });
+      return;
+    }
+    if (!sesion.activa || sesion.sesion_actual !== false) return;
+    cerrando = true;
+    try {
+      const aceptar = await confirmDialog(`¿Cerrar la sesión seleccionada de <strong>${esc(nombreSesion(sesion))}</strong>?`, {
+        title: 'Cerrar sesión', confirmLabel: 'Cerrar sesión',
+      });
+      if (!aceptar) return;
+      await Store.revokeSession(sesion.id);
+      toast('Sesión cerrada.', 'success');
+      if (activa()) cargar();
+    } catch (error) {
+      toast(esc(error.message || 'No se pudo cerrar la sesión.'), 'error');
+    } finally { cerrando = false; }
   });
   red.addEventListener('change', () => { pagina = 0; seleccion = ''; pintar('rama'); });
   actualizar.addEventListener('click', () => cargar());
