@@ -10,6 +10,7 @@ import { renderVisitas } from './visitas.js';
 import { renderUsuarios } from './usuarios.js';
 import { renderPermisos } from './permisos.js';
 import { renderSesiones } from './sesiones.js';
+import { renderMapaConexiones } from './mapa-conexiones.js';
 import { renderBloqueos2fa } from './bloqueos2fa.js';
 import { renderGeolocalizacion } from './geolocalizacion.js?v=20261205a';
 import { renderIp } from './ip.js';
@@ -32,6 +33,7 @@ const VIEWS = {
   usuarios: { render: renderUsuarios, title: 'Usuarios', subtitle: 'Cuentas del sistema, estado y accesos' },
   permisos: { render: renderPermisos, title: 'Permisos', subtitle: 'Módulos otorgados por usuario, más allá de su área' },
   sesiones: { render: renderSesiones, title: 'Sesiones', subtitle: 'Sesiones activas en todos los paneles de Qubira' },
+  'mapa-conexiones': { render: renderMapaConexiones, title: 'Mapa de conexiones', subtitle: 'Sesiones de PC y laptop agrupadas por IP de salida' },
   bloqueos2fa: { render: renderBloqueos2fa, title: 'Bloqueos 2FA', subtitle: 'Cuentas bloqueadas o suspendidas por códigos de verificación en dos pasos incorrectos' },
   'cuentas-sin-2fa': { render: renderCuentasSin2fa, title: 'Cuentas sin 2FA', subtitle: 'Reporte y control de seguridad: cuentas corporativas con verificación en dos pasos inactiva' },
   geolocalizacion: { render: renderGeolocalizacion, title: 'Geolocalización', subtitle: 'Monitoreo geoespacial en tiempo real y mapa de calor de inicios de sesión' },
