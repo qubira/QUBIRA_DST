@@ -8,7 +8,13 @@ const horaLima = new Intl.DateTimeFormat('es-PE', {
 const relojLima = new Intl.DateTimeFormat('es-PE', {
   timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
+const diaLima = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric',
+});
 const fecha = valor => valor ? horaLima.format(new Date(valor)) : '—';
+const horaTabla = valor => valor
+  ? `<time datetime="${esc(valor)}"><strong>${relojLima.format(new Date(valor))}</strong><small>${diaLima.format(new Date(valor))}</small></time>`
+  : '—';
 const perimetros = {
   dentro: 'Dentro del perímetro',
   fuera: 'Fuera del perímetro',
@@ -46,7 +52,7 @@ function tarjeta(s) {
   const mapa = ubicacion && 'https://www.openstreetmap.org/?mlat=' + ubicacion.lat + '&mlon=' + ubicacion.lng + '#map=16/' + ubicacion.lat + '/' + ubicacion.lng;
   return `<article class="mc-sesion ${s.perimetro === 'fuera' ? 'mc-fuera' : ''}">
     <div class="mc-sesion-cab">
-      ${icon('monitor')}
+      <span class="mc-equipo-icono">${icon('monitor')}</span>
       <div><strong>${esc(nombre)}</strong><small>@${esc(s.username)} · ${esc(s.plataforma)}${s.modulo ? ' · ' + esc(s.modulo) : ''}</small></div>
       ${s.sesion_actual ? '<span class="mc-insignia mc-activa">Sesión actual</span>' : ''}
       ${s.suspendida_en ? '<span class="mc-insignia mc-suspendida">Cuenta suspendida</span>' : ''}
@@ -62,8 +68,10 @@ function tarjeta(s) {
       ${ubicacion ? `<small>${ubicacion.direccion ? esc(ubicacion.direccion) + ' · ' : ''}${esc(coordenadas)}${ubicacion.precision != null ? ' · ±' + Math.round(ubicacion.precision) + ' m' : ''}</small><a href="${esc(mapa)}" target="_blank" rel="noopener noreferrer">Ver en el mapa</a>` : ''}
     </div>
     ${(s.activa && s.sesion_actual === false) || (s.cuenta_propia === false && s.usuario_id && !s.suspendida_en) ? `<div class="mc-acciones">
-      ${s.activa && s.sesion_actual === false ? '<button type="button" class="btn btn-secondary" data-mc-cerrar-sesion>Cerrar sesión</button>' : ''}
-      ${s.cuenta_propia === false && s.usuario_id && !s.suspendida_en ? '<button type="button" class="btn btn-danger" data-mc-suspender>Suspender cuenta</button>' : ''}
+      <span>Acciones de seguridad</span><div>
+      ${s.activa && s.sesion_actual === false ? `<button type="button" class="btn btn-secondary" data-mc-cerrar-sesion>${icon('logout')} Cerrar sesión</button>` : ''}
+      ${s.cuenta_propia === false && s.usuario_id && !s.suspendida_en ? `<button type="button" class="btn btn-danger" data-mc-suspender>${icon('lock')} Suspender cuenta</button>` : ''}
+      </div>
     </div>` : ''}
   </article>`;
 }
@@ -169,8 +177,8 @@ function tabla(sesiones, seleccionado) {
   return `<table class="mc-tabla"><thead><tr><th>Usuario / equipo</th><th>Inicio</th><th>Fin</th><th>Estado y ubicación</th></tr></thead><tbody>
   ${sesiones.map(s => `<tr class="${String(s.id) === seleccionado ? 'mc-seleccion' : ''} ${s.perimetro === 'fuera' ? 'mc-fila-fuera' : ''}">
     <th scope="row"><button type="button" data-mc-sesion="${esc(s.id)}" aria-pressed="${String(s.id) === seleccionado}">${esc([s.nombre, s.apellidos].filter(Boolean).join(' ') || s.username)}</button><small>${esc(s.plataforma)}</small></th>
-    <td>${fecha(s.created_at)}</td><td>${s.fin ? fecha(s.fin) : '—'}</td>
-    <td><span class="mc-punto mc-color-${tono(s)}"></span>${s.activa ? 'Conectado' : 'Desconectado'}<small>${esc(perimetros[s.perimetro])}</small>${s.ubicacion?.direccion ? `<small>${esc(s.ubicacion.direccion)}</small>` : ''}</td>
+    <td>${horaTabla(s.created_at)}</td><td>${horaTabla(s.fin)}</td>
+    <td><span class="mc-estado-sesion mc-color-${tono(s)}"><i class="mc-punto"></i>${s.activa ? 'Conectado' : 'Desconectado'}</span><small>${esc(perimetros[s.perimetro])}</small>${s.ubicacion?.direccion ? `<small>${esc(s.ubicacion.direccion)}</small>` : ''}</td>
   </tr>`).join('')}</tbody></table>`;
 }
 
@@ -178,7 +186,7 @@ function registro(sesiones, corte) {
   if (!sesiones.length) return '<p class="mc-vacio">No hay conexiones para estos filtros.</p>';
   const recientes = [...sesiones].sort((a, b) => new Date(b.fin || b.created_at) - new Date(a.fin || a.created_at)).slice(0, 12);
   return `<table class="mc-tabla"><thead><tr><th>Último evento</th><th>Usuario</th><th>IP de salida</th><th>Estado</th><th>Duración</th></tr></thead><tbody>
-    ${recientes.map(s => `<tr class="${s.perimetro === 'fuera' ? 'mc-fila-fuera' : ''}"><td>${fecha(s.fin || s.created_at)}<small>${s.fin ? 'Fin de sesión' : 'Inicio de sesión'}</small></td><th scope="row">${esc(nombreSesion(s))}<small>${esc(s.plataforma)}</small></th><td>${esc(s.ip || 'Sin IP')}</td><td><span class="mc-punto mc-color-${tono(s)}"></span>${s.activa ? 'Conectado' : 'Desconectado'}</td><td>${duracion(s, corte)}</td></tr>`).join('')}
+    ${recientes.map(s => `<tr class="${s.perimetro === 'fuera' ? 'mc-fila-fuera' : ''}"><td>${horaTabla(s.fin || s.created_at)}<small>${s.fin ? 'Fin de sesión' : 'Inicio de sesión'}</small></td><th scope="row">${esc(nombreSesion(s))}<small>${esc(s.plataforma)}</small></th><td>${esc(s.ip || 'Sin IP')}</td><td><span class="mc-estado-sesion mc-color-${tono(s)}"><i class="mc-punto"></i>${s.activa ? 'Conectado' : 'Desconectado'}</span></td><td>${duracion(s, corte)}</td></tr>`).join('')}
   </tbody></table>`;
 }
 
